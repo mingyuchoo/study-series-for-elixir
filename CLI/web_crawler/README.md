@@ -70,7 +70,7 @@ mix run -e 'WebCrawler.CLI.main()' -- -f example.com https://example.com
 
 ## 요구사항
 
-- erlang 28.1.1
+- erlang 29
 - elixir main-otp-28
 
 ## 문서

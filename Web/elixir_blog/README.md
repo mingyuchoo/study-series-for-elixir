@@ -37,7 +37,7 @@ Phoenix LiveView로 구축된 Elixir 기술 블로그 플랫폼으로, Elixir와
 
 ### 사전 요구사항
 
-- Elixir 1.19+
+- Elixir 1.20+
 - Phoenix 1.8+
 - SQLite
 

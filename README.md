@@ -29,8 +29,8 @@ vim $HOME/.tool-versions
 ```bash
 # $HOME/.tool-versions
 
-erlang 28
-elixir 1.19.1-otp-28
+erlang 29
+elixir 1.20.5-otp-29
 sbcl 2.5.10
 ```
 

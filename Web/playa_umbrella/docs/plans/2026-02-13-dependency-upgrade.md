@@ -6,7 +6,7 @@
 
 **Architecture:** 5단계 순차 업그레이드 방식으로, 각 단계마다 mix.exs 수정 → 의존성 업데이트 → 컴파일 → 테스트 → 커밋 순서로 진행. 공유 mix.lock 파일로 인해 모든 앱에서 동시에 검증 필요.
 
-**Tech Stack:** Elixir 1.19.2, Phoenix 1.7→1.8, Phoenix LiveView 0.20→1.1, Ecto 3.13
+**Tech Stack:** Elixir 1.20.2, Phoenix 1.7→1.8, Phoenix LiveView 0.20→1.1, Ecto 3.13
 
 ---
 

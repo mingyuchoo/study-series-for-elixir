@@ -159,7 +159,7 @@ end
 
 ### 요구사항
 
-- Elixir 1.19+
+- Elixir 1.20+
 - Erlang/OTP 28+
 - PostgreSQL 14+
 - Node.js 18+ (프론트엔드 에셋용)

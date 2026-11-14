@@ -179,7 +179,7 @@ mix assets.setup
 if ($LASTEXITCODE -ne 0) { throw "mix assets.setup 실패 (exit=$LASTEXITCODE)" }
 
 # 프로젝트 컴파일 (프로토콜 컨솔리데이션 디렉터리 생성을 위해 명시적으로 수행)
-# Elixir 1.19 의 일부 빌드 경로에서 _build/dev/consolidated 가 자동으로 생성되지 않아
+# Elixir 1.20 의 일부 빌드 경로에서 _build/dev/consolidated 가 자동으로 생성되지 않아
 # 후속 mix run / mix ecto.* 가 protocol consolidation 단계에서 실패하는 문제를 예방합니다.
 $ConsolidatedDir = Join-Path $ProjectRoot '_build/dev/consolidated'
 if (-not (Test-Path -LiteralPath $ConsolidatedDir)) {

@@ -6,7 +6,7 @@
 
 **Architecture:** 엄브렐라 루트 아래 3개 OTP 앱으로 분리한다. `discuss`는 Repo와 도메인 로직(Topics, Admin), `discuss_auth`는 인증 컨텍스트(Accounts, User, UserToken), `discuss_web`은 Phoenix 웹 계층을 담당한다. 모든 앱은 하나의 Repo(Discuss.Repo)를 공유한다.
 
-**Tech Stack:** Elixir 1.19, Phoenix 1.7.21, Ecto, PostgreSQL, bcrypt_elixir, Tailwind, Bandit
+**Tech Stack:** Elixir 1.20, Phoenix 1.7.21, Ecto, PostgreSQL, bcrypt_elixir, Tailwind, Bandit
 
 ---
 
