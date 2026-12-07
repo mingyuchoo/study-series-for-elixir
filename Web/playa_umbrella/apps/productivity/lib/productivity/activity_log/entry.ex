@@ -1,4 +1,7 @@
 defmodule Productivity.EctoTypes.Stringable do
+  @moduledoc """
+  Custom Ecto type that casts atoms, strings, integers, and floats to strings.
+  """
   use Ecto.Type
 
   @impl Ecto.Type

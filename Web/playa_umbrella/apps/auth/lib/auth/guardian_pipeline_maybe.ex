@@ -1,4 +1,7 @@
 defmodule Auth.GuardianPipelineMaybe do
+  @moduledoc """
+  Guardian Plug pipeline that optionally verifies and loads an authenticated user.
+  """
   use Guardian.Plug.Pipeline,
     otp_app: :auth,
     module: Auth.Guardian,

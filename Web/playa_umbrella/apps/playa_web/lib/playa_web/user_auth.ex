@@ -1,4 +1,7 @@
 defmodule PlayaWeb.UserAuth do
+  @moduledoc """
+  Session and LiveView authentication plugs and hooks for PlayaWeb.
+  """
   use PlayaWeb, :verified_routes
 
   import Plug.Conn

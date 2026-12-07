@@ -1,4 +1,7 @@
 defmodule Productivity.Scope do
+  @moduledoc """
+  Represents the current user scope for Productivity operations.
+  """
   defstruct current_user: nil, current_user_id: nil
 
   def for_user(nil) do

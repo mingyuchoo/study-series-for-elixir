@@ -357,7 +357,7 @@ defmodule Playa.Accounts.UsersTest do
       fetched_user = Users.get!(user.id)
 
       assert Ecto.assoc_loaded?(fetched_user.roles)
-      assert length(fetched_user.roles) >= 1
+      assert fetched_user.roles != []
       assert Enum.any?(fetched_user.roles, fn r -> r.id == role.id end)
     end
   end
@@ -375,7 +375,7 @@ defmodule Playa.Accounts.UsersTest do
       fetched_user = Users.get_by_email(user.email)
 
       assert Ecto.assoc_loaded?(fetched_user.roles)
-      assert length(fetched_user.roles) >= 1
+      assert fetched_user.roles != []
       assert Enum.any?(fetched_user.roles, fn r -> r.id == role.id end)
     end
   end

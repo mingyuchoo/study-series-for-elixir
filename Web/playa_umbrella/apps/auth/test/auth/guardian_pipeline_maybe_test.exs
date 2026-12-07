@@ -63,7 +63,8 @@ defmodule Auth.GuardianPipelineMaybeTest do
 
     test "세션의 잘못된 토큰은 리소스를 로드하지 못한다" do
       # 형식은 맞지만 서명이 잘못된 토큰
-      invalid_token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.invalid_signature"
+      invalid_token =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.invalid_signature"
 
       conn =
         conn(:get, "/")
@@ -103,7 +104,8 @@ defmodule Auth.GuardianPipelineMaybeTest do
 
     test "잘못된 Bearer 토큰은 리소스를 로드하지 못한다" do
       # 형식은 맞지만 서명이 잘못된 토큰
-      invalid_token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.invalid_signature"
+      invalid_token =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.invalid_signature"
 
       conn =
         conn(:get, "/")

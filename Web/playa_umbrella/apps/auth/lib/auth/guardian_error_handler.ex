@@ -1,4 +1,7 @@
 defmodule Auth.GuardianErrorHandler do
+  @moduledoc """
+  Handles Guardian authentication errors by returning JSON 401 responses.
+  """
   import Plug.Conn
 
   @behaviour Guardian.Plug.ErrorHandler

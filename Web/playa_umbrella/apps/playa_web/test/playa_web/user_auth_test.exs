@@ -3,7 +3,8 @@ defmodule PlayaWeb.UserAuthTest do
 
   import Playa.AccountsFixtures
 
-  # @remember_me_cookie "_playa_web_user_remember_me"
+  alias Playa.Accounts
+  alias PlayaWeb.UserAuth
 
   setup %{conn: conn} do
     conn =
@@ -15,6 +16,12 @@ defmodule PlayaWeb.UserAuthTest do
   end
 
   describe "log_in_user/3" do
-    # TODO:
+    test "stores the user token in the session", %{conn: conn, user: user} do
+      conn = UserAuth.log_in_user(conn, user)
+      assert token = get_session(conn, :user_token)
+      assert get_session(conn, :live_socket_id) == "users_sessions:#{Base.url_encode64(token)}"
+      assert redirected_to(conn) == ~p"/"
+      assert Accounts.get_user_by_session_token(token)
+    end
   end
 end

@@ -87,7 +87,7 @@ defmodule PlayaWeb.UserLive.FormComponent do
 
         # NOTE:
         # User가 추가될 때 Role에 user_count 1 가산
-        Enum.map(user.roles, fn role ->
+        Enum.each(user.roles, fn role ->
           Accounts.increase_user_count(role)
         end)
 

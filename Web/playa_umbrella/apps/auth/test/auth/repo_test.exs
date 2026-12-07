@@ -55,7 +55,7 @@ defmodule Auth.RepoTest do
     test "all/1로 모든 레코드를 조회할 수 있다" do
       # Playa.Repo를 통해 생성된 사용자가 있는지 확인
       users = Playa.Repo.all(User)
-      assert length(users) > 0
+      assert users != []
     end
 
     test "get/2로 특정 레코드를 조회할 수 있다", %{user: user} do
@@ -208,7 +208,7 @@ defmodule Auth.RepoTest do
 
       # 삽입 후 해당 사용자를 찾을 수 있어야 함
       users = Playa.Repo.all(User)
-      assert length(users) > 0
+      assert users != []
     end
   end
 

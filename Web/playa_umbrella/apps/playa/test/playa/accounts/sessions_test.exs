@@ -129,7 +129,6 @@ defmodule Playa.Accounts.SessionsTest do
 
       assert {:ok, confirmed_user} = Sessions.confirm_user(token)
       assert confirmed_user.confirmed_at
-      refute is_nil(confirmed_user.confirmed_at)
 
       # 토큰이 삭제되었는지 확인
       refute Repo.get_by(UserToken, user_id: user.id, context: "confirm")

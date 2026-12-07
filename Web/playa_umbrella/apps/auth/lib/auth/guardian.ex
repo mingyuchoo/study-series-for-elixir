@@ -1,4 +1,7 @@
 defmodule Auth.Guardian do
+  @moduledoc """
+  Guardian implementation for issuing and verifying JWT access and refresh tokens.
+  """
   use Guardian, otp_app: :auth
 
   alias Playa.Accounts

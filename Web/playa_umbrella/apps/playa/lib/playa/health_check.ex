@@ -1,4 +1,7 @@
 defmodule Playa.HealthCheck do
+  @moduledoc """
+  Provides database-backed health check verification for the application.
+  """
   import Ecto.Query, warn: false
   alias Playa.Accounts
   alias Playa.Accounts.Role

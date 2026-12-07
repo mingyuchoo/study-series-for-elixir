@@ -1,4 +1,7 @@
 defmodule Playa.Accounts.UserNotifier do
+  @moduledoc """
+  Delivers account-related notification emails via Swoosh.
+  """
   import Swoosh.Email
 
   alias Playa.Mailer
