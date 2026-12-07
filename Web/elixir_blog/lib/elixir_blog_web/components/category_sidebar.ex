@@ -1,4 +1,7 @@
 defmodule ElixirBlogWeb.Components.CategorySidebar do
+  @moduledoc """
+  Renders the category navigation sidebar component.
+  """
   use Phoenix.Component
 
   @doc """

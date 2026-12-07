@@ -9,7 +9,7 @@ defmodule ElixirBlogWeb.CategoryStatsLiveTest do
     test "successfully mounts and loads category statistics", %{conn: conn} do
       # Create tags
       tag1 = Repo.insert!(%Tag{name: "Elixir", slug: "elixir"})
-      tag2 = Repo.insert!(%Tag{name: "Phoenix", slug: "phoenix"})
+      _tag2 = Repo.insert!(%Tag{name: "Phoenix", slug: "phoenix"})
 
       # Create posts
       post1 =
@@ -269,7 +269,7 @@ defmodule ElixirBlogWeb.CategoryStatsLiveTest do
       # Create tags with specific post counts
       tag1 = Repo.insert!(%Tag{name: "Tag1", slug: "tag1"})
       tag2 = Repo.insert!(%Tag{name: "Tag2", slug: "tag2"})
-      tag3 = Repo.insert!(%Tag{name: "Tag3", slug: "tag3"})
+      _tag3 = Repo.insert!(%Tag{name: "Tag3", slug: "tag3"})
 
       # Create posts for tag1 (5 posts)
       for i <- 1..5 do

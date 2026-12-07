@@ -1,4 +1,7 @@
 defmodule ElixirBlogWeb.Components.Toc do
+  @moduledoc """
+  Renders a table of contents component from parsed markdown headings.
+  """
   use Phoenix.Component
 
   attr :headings, :list, required: true

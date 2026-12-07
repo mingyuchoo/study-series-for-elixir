@@ -91,7 +91,7 @@ if File.exists?(posts_dir) do
           end)
 
         # Create post with associated tags
-        {:ok, post} =
+        {:ok, _post} =
           %Post{}
           |> Post.changeset(Map.drop(post_data, [:tags]))
           |> Ecto.Changeset.put_assoc(:tags, tags)
@@ -147,7 +147,7 @@ needed = max(50 - current_count, 0)
     end)
 
   # Create post with generated content and associated tags
-  {:ok, post} =
+  {:ok, _post} =
     %Post{}
     |> Post.changeset(%{
       slug: slug,

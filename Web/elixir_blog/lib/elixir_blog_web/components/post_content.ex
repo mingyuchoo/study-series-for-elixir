@@ -1,4 +1,7 @@
 defmodule ElixirBlogWeb.Components.PostContent do
+  @moduledoc """
+  Renders sanitized HTML content for a blog post.
+  """
   use Phoenix.Component
 
   attr :html_content, :string, required: true

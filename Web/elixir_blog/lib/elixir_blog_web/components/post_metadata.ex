@@ -1,4 +1,7 @@
 defmodule ElixirBlogWeb.Components.PostMetadata do
+  @moduledoc """
+  Renders metadata (author, reading time, publication date, tags) for a blog post.
+  """
   use Phoenix.Component
 
   attr :post, :map, required: true

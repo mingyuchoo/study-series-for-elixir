@@ -1,4 +1,7 @@
 defmodule ElixirBlogWeb.Components.PostGrid do
+  @moduledoc """
+  Renders a responsive grid of blog post cards.
+  """
   use Phoenix.Component
 
   attr :posts, :list, required: true

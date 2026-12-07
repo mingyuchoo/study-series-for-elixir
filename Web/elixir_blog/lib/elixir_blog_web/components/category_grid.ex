@@ -1,4 +1,7 @@
 defmodule ElixirBlogWeb.Components.CategoryGrid do
+  @moduledoc """
+  Renders a grid of category cards with post counts.
+  """
   use Phoenix.Component
 
   attr :categories, :list, required: true
@@ -76,7 +79,10 @@ defmodule ElixirBlogWeb.Components.CategoryGrid do
                     <path d="M9 2a2 2 0 00-2 2v8a2 2 0 002 2h6a2 2 0 002-2V6.414A2 2 0 0016.414 5L14 2.586A2 2 0 0012.586 2H9z" />
                     <path d="M3 8a2 2 0 012-2v10h8a2 2 0 01-2 2H5a2 2 0 01-2-2V8z" />
                   </svg>
-                  <span class="text-lg font-semibold text-gray-700" aria-label={"{category.post_count}개의 포스트"}>
+                  <span
+                    class="text-lg font-semibold text-gray-700"
+                    aria-label={"#{category.post_count}개의 포스트"}
+                  >
                     {category.post_count}개의 포스트
                   </span>
                 </div>

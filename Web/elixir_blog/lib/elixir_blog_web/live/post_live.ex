@@ -16,28 +16,7 @@ defmodule ElixirBlogWeb.PostLive do
          |> redirect(to: ~p"/")}
 
       post ->
-        # Read Markdown content from file using absolute path
-        content_file_path = Path.join(:code.priv_dir(:elixir_blog), "posts/#{post.content_path}")
-
-        {html_content, headings} =
-          case File.read(content_file_path) do
-            {:ok, content} ->
-              # Parse Markdown content
-              case MarkdownParser.parse(content) do
-                {:ok, html} ->
-                  # Generate table of contents
-                  toc = MarkdownParser.generate_toc(content)
-                  {html, toc}
-
-                {:error, _errors} ->
-                  error_msg = "마크다운 파싱 중 오류가 발생했습니다."
-                  {"<p>#{error_msg}</p>", []}
-              end
-
-            {:error, reason} ->
-              error_msg = "콘텐츠를 불러올 수 없습니다. (#{inspect(reason)})"
-              {"<p>#{error_msg}</p>", []}
-          end
+        {html_content, headings} = load_post_content(post.content_path)
 
         {:ok,
          socket
@@ -128,5 +107,27 @@ defmodule ElixirBlogWeb.PostLive do
       <Footer.footer />
     </div>
     """
+  end
+
+  defp load_post_content(content_path) do
+    content_file_path = Path.join(:code.priv_dir(:elixir_blog), "posts/#{content_path}")
+
+    case File.read(content_file_path) do
+      {:ok, content} ->
+        parse_post_markdown(content)
+
+      {:error, reason} ->
+        {"<p>콘텐츠를 불러올 수 없습니다. (#{inspect(reason)})</p>", []}
+    end
+  end
+
+  defp parse_post_markdown(content) do
+    case MarkdownParser.parse(content) do
+      {:ok, html} ->
+        {html, MarkdownParser.generate_toc(content)}
+
+      {:error, _errors} ->
+        {"<p>마크다운 파싱 중 오류가 발생했습니다.</p>", []}
+    end
   end
 end

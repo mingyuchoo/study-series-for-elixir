@@ -1,4 +1,7 @@
 defmodule ElixirBlogWeb.Components.Header do
+  @moduledoc """
+  Renders the site navigation header component.
+  """
   use Phoenix.Component
 
   attr :current_path, :string, default: "/"

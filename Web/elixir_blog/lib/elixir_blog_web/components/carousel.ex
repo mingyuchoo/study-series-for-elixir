@@ -1,4 +1,7 @@
 defmodule ElixirBlogWeb.Components.Carousel do
+  @moduledoc """
+  Renders an auto-advancing hero carousel for featured blog posts.
+  """
   use Phoenix.Component
 
   attr :posts, :list, required: true

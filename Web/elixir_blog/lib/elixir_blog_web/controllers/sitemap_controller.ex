@@ -22,7 +22,7 @@ defmodule ElixirBlogWeb.SitemapController do
       </url>
 
       <!-- Blog Posts -->
-    #{Enum.map(posts, fn post -> build_post_url(base_url, post) end) |> Enum.join("\n")}
+    #{Enum.map_join(posts, "\n", fn post -> build_post_url(base_url, post) end)}
 
       <!-- Category Pages -->
     #{build_category_urls(base_url)}
@@ -48,7 +48,7 @@ defmodule ElixirBlogWeb.SitemapController do
   defp build_category_urls(base_url) do
     tags = Blog.list_tags()
 
-    Enum.map(tags, fn tag ->
+    Enum.map_join(tags, "\n", fn tag ->
       """
         <url>
           <loc>#{base_url}/categories/#{tag.slug}</loc>
@@ -57,7 +57,6 @@ defmodule ElixirBlogWeb.SitemapController do
         </url>
       """
     end)
-    |> Enum.join("\n")
   end
 
   defp format_date(%DateTime{} = datetime) do

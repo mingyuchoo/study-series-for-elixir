@@ -69,7 +69,8 @@ defmodule ElixirBlog.MixProject do
       {:earmark, "~> 1.4"},
       {:makeup, "~> 1.1"},
       {:yaml_elixir, "~> 2.9"},
-      {:html_sanitize_ex, "~> 1.4"}
+      {:html_sanitize_ex, "~> 1.4"},
+      {:credo, "~> 1.7", only: [:dev, :test], runtime: false}
     ]
   end
 
@@ -92,6 +93,7 @@ defmodule ElixirBlog.MixProject do
         "esbuild elixir_blog --minify",
         "phx.digest"
       ],
+      lint: ["compile --warnings-as-errors", "credo"],
       precommit: ["compile --warnings-as-errors", "deps.unlock --unused", "format", "test"]
     ]
   end

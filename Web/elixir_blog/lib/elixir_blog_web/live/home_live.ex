@@ -92,19 +92,7 @@ defmodule ElixirBlogWeb.HomeLive do
          |> assign(:subscription_changeset, Blog.change_subscription(%Subscription{}))}
 
       {:error, %Ecto.Changeset{errors: errors} = changeset} ->
-        # Check if error is due to duplicate email
-        status =
-          if Keyword.has_key?(errors, :email) do
-            {_, meta} = errors[:email]
-
-            if meta[:constraint] == :unique do
-              :duplicate
-            else
-              :error
-            end
-          else
-            :error
-          end
+        status = subscription_error_status(errors)
 
         {:noreply,
          socket
@@ -181,5 +169,15 @@ defmodule ElixirBlogWeb.HomeLive do
   defp schedule_carousel_advance do
     # Auto-advance every 5 seconds
     Process.send_after(self(), :carousel_advance, 5_000)
+  end
+
+  defp subscription_error_status(errors) do
+    case Keyword.get(errors, :email) do
+      {_, meta} ->
+        if meta[:constraint] == :unique, do: :duplicate, else: :error
+
+      nil ->
+        :error
+    end
   end
 end

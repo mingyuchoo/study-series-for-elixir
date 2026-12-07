@@ -1,4 +1,7 @@
 defmodule ElixirBlogWeb.Components.SubscriptionForm do
+  @moduledoc """
+  Renders the newsletter email subscription form component.
+  """
   use Phoenix.Component
   import ElixirBlogWeb.CoreComponents
 

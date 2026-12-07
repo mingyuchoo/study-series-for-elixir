@@ -9,7 +9,7 @@ defmodule ElixirBlog.BlogTest do
       # Create tags
       tag1 = Repo.insert!(%Tag{name: "Phoenix", slug: "phoenix"})
       tag2 = Repo.insert!(%Tag{name: "Elixir", slug: "elixir"})
-      tag3 = Repo.insert!(%Tag{name: "Ecto", slug: "ecto"})
+      _tag3 = Repo.insert!(%Tag{name: "Ecto", slug: "ecto"})
 
       # Create posts
       post1 =
@@ -79,7 +79,7 @@ defmodule ElixirBlog.BlogTest do
       # Create tags
       tag1 = Repo.insert!(%Tag{name: "Elixir", slug: "elixir"})
       tag2 = Repo.insert!(%Tag{name: "Phoenix", slug: "phoenix"})
-      tag3 = Repo.insert!(%Tag{name: "Ecto", slug: "ecto"})
+      _tag3 = Repo.insert!(%Tag{name: "Ecto", slug: "ecto"})
 
       # Create posts
       post1 =
@@ -152,7 +152,7 @@ defmodule ElixirBlog.BlogTest do
 
     test "includes tags with zero posts" do
       # Create tag without any posts
-      tag = Repo.insert!(%Tag{name: "Empty Tag", slug: "empty-tag"})
+      _tag = Repo.insert!(%Tag{name: "Empty Tag", slug: "empty-tag"})
 
       result = Blog.list_tags_with_post_counts()
 
@@ -163,8 +163,8 @@ defmodule ElixirBlog.BlogTest do
     test "handles Korean tag names correctly" do
       # Create tags with Korean names
       tag1 = Repo.insert!(%Tag{name: "엘릭서", slug: "elixir-kr"})
-      tag2 = Repo.insert!(%Tag{name: "피닉스", slug: "phoenix-kr"})
-      tag3 = Repo.insert!(%Tag{name: "이토", slug: "ecto-kr"})
+      _tag2 = Repo.insert!(%Tag{name: "피닉스", slug: "phoenix-kr"})
+      _tag3 = Repo.insert!(%Tag{name: "이토", slug: "ecto-kr"})
 
       # Create a post for one tag
       post =

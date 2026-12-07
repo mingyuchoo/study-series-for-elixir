@@ -1,4 +1,7 @@
 defmodule ElixirBlogWeb.Components.Footer do
+  @moduledoc """
+  Renders the site footer component.
+  """
   use Phoenix.Component
 
   def footer(assigns) do
