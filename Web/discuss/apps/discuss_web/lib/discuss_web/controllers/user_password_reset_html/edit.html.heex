@@ -3,9 +3,19 @@
     <div class="card-body">
       <h2 class="card-title justify-center text-2xl mb-2">새 비밀번호 설정</h2>
 
-      <.simple_form :let={f} for={@changeset} action={~p"/users/reset_password/#{@token}"} method="put">
+      <.simple_form
+        :let={f}
+        for={@changeset}
+        action={~p"/users/reset_password/#{@token}"}
+        method="put"
+      >
         <.input field={f[:password]} type="password" label="새 비밀번호" required />
-        <.input field={f[:password_confirmation]} type="password" label="비밀번호 확인" required />
+        <.input
+          field={f[:password_confirmation]}
+          type="password"
+          label="비밀번호 확인"
+          required
+        />
         <:actions>
           <.button class="w-full">
             비밀번호 재설정

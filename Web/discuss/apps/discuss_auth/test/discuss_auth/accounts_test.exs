@@ -28,7 +28,10 @@ defmodule DiscussAuth.AccountsTest do
 
     test "중복 이메일은 에러를 반환한다" do
       %{email: email} = user_fixture()
-      assert {:error, changeset} = Accounts.register_user(%{email: email, password: valid_user_password()})
+
+      assert {:error, changeset} =
+               Accounts.register_user(%{email: email, password: valid_user_password()})
+
       assert "has already been taken" in errors_on(changeset).email
     end
   end
@@ -167,7 +170,10 @@ defmodule DiscussAuth.AccountsTest do
       user = user_fixture()
 
       assert {:ok, encoded_token} =
-               Accounts.deliver_user_confirmation_instructions(user, &"http://example.com/confirm/#{&1}")
+               Accounts.deliver_user_confirmation_instructions(
+                 user,
+                 &"http://example.com/confirm/#{&1}"
+               )
 
       assert is_binary(encoded_token)
     end
@@ -183,7 +189,10 @@ defmodule DiscussAuth.AccountsTest do
       updated_user = Accounts.get_user!(user.id)
 
       assert {:error, :already_confirmed} =
-               Accounts.deliver_user_confirmation_instructions(updated_user, &"http://example.com/confirm/#{&1}")
+               Accounts.deliver_user_confirmation_instructions(
+                 updated_user,
+                 &"http://example.com/confirm/#{&1}"
+               )
     end
   end
 
@@ -208,7 +217,10 @@ defmodule DiscussAuth.AccountsTest do
       user = user_fixture()
 
       assert {:ok, encoded_token} =
-               Accounts.deliver_user_reset_password_instructions(user, &"http://example.com/reset/#{&1}")
+               Accounts.deliver_user_reset_password_instructions(
+                 user,
+                 &"http://example.com/reset/#{&1}"
+               )
 
       assert is_binary(encoded_token)
     end

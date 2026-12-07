@@ -5,7 +5,7 @@
 
       <%= if @error_message do %>
         <div class="alert alert-error mb-4">
-          <span><%= @error_message %></span>
+          <span>{@error_message}</span>
         </div>
       <% end %>
 
@@ -15,7 +15,12 @@
 
         <div class="flex items-center justify-between mt-4">
           <label class="label cursor-pointer gap-2">
-            <input type="checkbox" name="user[remember_me]" value="true" class="checkbox checkbox-primary checkbox-sm" />
+            <input
+              type="checkbox"
+              name="user[remember_me]"
+              value="true"
+              class="checkbox checkbox-primary checkbox-sm"
+            />
             <span class="label-text">로그인 유지</span>
           </label>
           <.link navigate={~p"/users/reset_password"} class="link link-primary text-sm">

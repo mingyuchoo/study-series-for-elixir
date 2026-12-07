@@ -1,5 +1,5 @@
 defmodule DiscussWeb.FallbackController do
-  use Phoenix.Controller
+  use Phoenix.Controller, formats: [:html, :json]
 
   def call(conn, {:error, :not_found}) do
     conn

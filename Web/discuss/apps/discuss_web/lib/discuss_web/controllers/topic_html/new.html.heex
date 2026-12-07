@@ -8,7 +8,7 @@
   </div>
   <div>
     <form action="/topics" method="post">
-      <input type="hidden" name="_csrf_token" value={get_csrf_token()}>
+      <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
       <div class="card bg-base-100 shadow-xl">
         <div class="card-body space-y-6">
           <div class="form-control w-full">
@@ -28,7 +28,7 @@
             <%= if @changeset.action && @changeset.errors[:title] do %>
               <label class="label">
                 <span class="label-text-alt text-error">
-                  <%= elem(@changeset.errors[:title], 0) %>
+                  {elem(@changeset.errors[:title], 0)}
                 </span>
               </label>
             <% end %>
@@ -54,7 +54,7 @@
                 <%= if @changeset.action && @changeset.errors[:body] do %>
                   <label class="label">
                     <span class="label-text-alt text-error">
-                      <%= elem(@changeset.errors[:body], 0) %>
+                      {elem(@changeset.errors[:body], 0)}
                     </span>
                   </label>
                 <% end %>
@@ -75,8 +75,7 @@
             취소
           </a>
           <button type="submit" class="btn btn-primary btn-sm">
-            <i class="material-icons mr-1">save</i>
-            저장
+            <i class="material-icons mr-1">save</i> 저장
           </button>
         </div>
       </div>

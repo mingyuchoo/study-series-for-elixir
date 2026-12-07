@@ -1,4 +1,8 @@
 defmodule Discuss.DataCase do
+  @moduledoc """
+  데이터 계층 및 Ecto 스키마 테스트를 위한 공용 테스트 케이스.
+  """
+
   use ExUnit.CaseTemplate
 
   using do

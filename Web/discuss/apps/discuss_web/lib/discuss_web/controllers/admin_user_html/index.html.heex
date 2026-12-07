@@ -6,8 +6,7 @@
     </div>
     <div class="mt-4 sm:mt-0 sm:ml-16 sm:flex-none">
       <a href={~p"/admin/users/new"} class="btn btn-primary btn-sm">
-        <i class="material-icons">add</i>
-        사용자 추가
+        <i class="material-icons">add</i> 사용자 추가
       </a>
     </div>
   </div>
@@ -34,28 +33,46 @@
           <tbody>
             <%= for user <- @users do %>
               <tr class="hover">
-                <td class="font-medium"><%= user.name %></td>
-                <td><%= user.email %></td>
+                <td class="font-medium">{user.name}</td>
+                <td>{user.email}</td>
                 <td>
                   <span class={"badge #{if user.role == "admin", do: "badge-primary", else: "badge-success"} badge-sm"}>
-                    <%= user.role %>
+                    {user.role}
                   </span>
                 </td>
-                <td><%= user.address %></td>
+                <td>{user.address}</td>
                 <td>
                   <div class="flex justify-end gap-1">
-                    <a href={~p"/admin/users/#{user.id}"} class="btn btn-info btn-xs btn-outline" title="보기">
+                    <a
+                      href={~p"/admin/users/#{user.id}"}
+                      class="btn btn-info btn-xs btn-outline"
+                      title="보기"
+                    >
                       <i class="material-icons">visibility</i>
                     </a>
-                    <a href={~p"/admin/users/#{user.id}/edit"} class="btn btn-warning btn-xs btn-outline" title="수정">
+                    <a
+                      href={~p"/admin/users/#{user.id}/edit"}
+                      class="btn btn-warning btn-xs btn-outline"
+                      title="수정"
+                    >
                       <i class="material-icons">edit</i>
                     </a>
-                    <a href="#" onclick={"event.preventDefault(); document.getElementById('admin-delete-#{user.id}').submit();"} class="btn btn-error btn-xs btn-outline" title="삭제">
+                    <a
+                      href="#"
+                      onclick={"event.preventDefault(); document.getElementById('admin-delete-#{user.id}').submit();"}
+                      class="btn btn-error btn-xs btn-outline"
+                      title="삭제"
+                    >
                       <i class="material-icons">delete</i>
                     </a>
-                    <form id={"admin-delete-#{user.id}"} action={~p"/admin/users/#{user.id}"} method="post" class="hidden">
-                      <input type="hidden" name="_method" value="delete">
-                      <input type="hidden" name="_csrf_token" value={get_csrf_token()}>
+                    <form
+                      id={"admin-delete-#{user.id}"}
+                      action={~p"/admin/users/#{user.id}"}
+                      method="post"
+                      class="hidden"
+                    >
+                      <input type="hidden" name="_method" value="delete" />
+                      <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
                     </form>
                   </div>
                 </td>

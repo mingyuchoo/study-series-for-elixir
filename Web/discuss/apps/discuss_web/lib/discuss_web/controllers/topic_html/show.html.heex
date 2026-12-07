@@ -17,23 +17,27 @@
       <dl>
         <div class="bg-base-200 px-4 py-4 sm:grid sm:grid-cols-3 sm:gap-4 rounded-lg mb-2">
           <dt class="text-sm font-medium text-base-content/60">토픽 제목</dt>
-          <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0"><%= @topic.title %></dd>
+          <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0">{@topic.title}</dd>
         </div>
         <%= if @topic.body && @topic.body != "" do %>
           <div class="px-4 py-4">
             <dt class="text-sm font-medium text-base-content/60 mb-3">본문</dt>
             <dd class="prose prose-sm max-w-none">
-              <%= raw(Discuss.Markdown.to_html(@topic.body)) %>
+              {raw(Discuss.Markdown.to_html(@topic.body))}
             </dd>
           </div>
         <% end %>
         <div class="bg-base-200 px-4 py-4 sm:grid sm:grid-cols-3 sm:gap-4 rounded-lg mb-2">
           <dt class="text-sm font-medium text-base-content/60">생성일</dt>
-          <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0"><%= @topic.inserted_at |> Calendar.strftime("%Y년 %m월 %d일 %H:%M") %></dd>
+          <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0">
+            {@topic.inserted_at |> Calendar.strftime("%Y년 %m월 %d일 %H:%M")}
+          </dd>
         </div>
         <div class="px-4 py-4 sm:grid sm:grid-cols-3 sm:gap-4">
           <dt class="text-sm font-medium text-base-content/60">마지막 수정일</dt>
-          <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0"><%= @topic.updated_at |> Calendar.strftime("%Y년 %m월 %d일 %H:%M") %></dd>
+          <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0">
+            {@topic.updated_at |> Calendar.strftime("%Y년 %m월 %d일 %H:%M")}
+          </dd>
         </div>
       </dl>
 
@@ -41,17 +45,19 @@
         <div class="divider"></div>
         <div class="card-actions justify-end">
           <a href={~p"/topics/#{@topic.id}/edit"} class="btn btn-warning btn-sm">
-            <i class="material-icons mr-1">edit</i>
-            수정
+            <i class="material-icons mr-1">edit</i> 수정
           </a>
-          <a href="#" onclick={"event.preventDefault(); document.getElementById('delete-form').submit();"} class="btn btn-error btn-sm">
-            <i class="material-icons mr-1">delete</i>
-            삭제
+          <a
+            href="#"
+            onclick="event.preventDefault(); document.getElementById('delete-form').submit();"
+            class="btn btn-error btn-sm"
+          >
+            <i class="material-icons mr-1">delete</i> 삭제
           </a>
         </div>
         <form id="delete-form" action={~p"/topics/#{@topic.id}"} method="post" class="hidden">
-          <input type="hidden" name="_method" value="delete">
-          <input type="hidden" name="_csrf_token" value={get_csrf_token()}>
+          <input type="hidden" name="_method" value="delete" />
+          <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
         </form>
       <% end %>
     </div>

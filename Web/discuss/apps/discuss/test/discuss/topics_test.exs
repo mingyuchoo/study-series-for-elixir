@@ -59,7 +59,7 @@ defmodule Discuss.TopicsTest do
       topic_fixture(%{auth_user_id: user.id})
 
       result = Topics.list_topics(search: "")
-      assert length(result.topics) >= 1
+      assert result.topics != []
     end
 
     test "nil 검색어는 필터링하지 않는다" do
@@ -67,7 +67,7 @@ defmodule Discuss.TopicsTest do
       topic_fixture(%{auth_user_id: user.id})
 
       result = Topics.list_topics(search: nil)
-      assert length(result.topics) >= 1
+      assert result.topics != []
     end
 
     test "사용자 ID로 토픽을 필터링한다" do
@@ -85,7 +85,7 @@ defmodule Discuss.TopicsTest do
       topic_fixture(%{auth_user_id: user.id})
 
       result = Topics.list_topics(user_id: nil)
-      assert length(result.topics) >= 1
+      assert result.topics != []
     end
 
     test "페이지네이션이 올바르게 동작한다" do

@@ -1,4 +1,8 @@
 defmodule DiscussAuth.Accounts.UserNotifier do
+  @moduledoc """
+  사용자 인증 관련 이메일 발송 모듈.
+  """
+
   import Swoosh.Email
 
   alias Discuss.Mailer

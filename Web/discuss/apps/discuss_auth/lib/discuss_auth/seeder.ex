@@ -31,7 +31,10 @@ defmodule DiscussAuth.Seeder do
         %{email: @admin_email, password: @admin_password},
         validate_email: false
       )
-      |> Ecto.Changeset.put_change(:confirmed_at, DateTime.utc_now() |> DateTime.truncate(:second))
+      |> Ecto.Changeset.put_change(
+        :confirmed_at,
+        DateTime.utc_now() |> DateTime.truncate(:second)
+      )
 
     case Repo.insert(changeset, on_conflict: :nothing, conflict_target: [:email]) do
       {:ok, %AuthUser{id: nil}} ->

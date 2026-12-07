@@ -12,7 +12,9 @@ defmodule Discuss.Umbrella.MixProject do
   end
 
   defp deps do
-    []
+    [
+      {:credo, "~> 1.7", only: [:dev, :test], runtime: false}
+    ]
   end
 
   defp aliases do
@@ -20,6 +22,7 @@ defmodule Discuss.Umbrella.MixProject do
       setup: ["cmd mix setup"],
       "ecto.setup": ["ecto.create", "ecto.migrate", "run apps/discuss/priv/repo/seeds.exs"],
       "ecto.reset": ["ecto.drop", "ecto.setup"],
+      lint: ["compile --warnings-as-errors", "credo"],
       test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"]
     ]
   end

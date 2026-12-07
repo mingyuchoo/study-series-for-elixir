@@ -1,4 +1,8 @@
 defmodule DiscussWeb.ConnCase do
+  @moduledoc """
+  웹 컨트롤러 및 엔드포인트 테스트를 위한 공용 테스트 케이스.
+  """
+
   use ExUnit.CaseTemplate
 
   using do

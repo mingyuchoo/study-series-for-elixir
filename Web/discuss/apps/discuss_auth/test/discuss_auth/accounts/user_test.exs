@@ -5,7 +5,12 @@ defmodule DiscussAuth.Accounts.UserTest do
 
   describe "registration_changeset/3" do
     test "유효한 데이터로 유효한 changeset을 반환한다" do
-      changeset = User.registration_changeset(%User{}, %{email: "test@example.com", password: "valid_password!"})
+      changeset =
+        User.registration_changeset(%User{}, %{
+          email: "test@example.com",
+          password: "valid_password!"
+        })
+
       assert changeset.valid?
     end
 
@@ -20,36 +25,58 @@ defmodule DiscussAuth.Accounts.UserTest do
     end
 
     test "이메일 형식이 올바르지 않으면 에러를 반환한다" do
-      changeset = User.registration_changeset(%User{}, %{email: "invalid", password: "valid_password!"})
+      changeset =
+        User.registration_changeset(%User{}, %{email: "invalid", password: "valid_password!"})
+
       assert %{email: [_]} = errors_on(changeset)
     end
 
     test "이메일이 160자를 초과하면 에러를 반환한다" do
       email = String.duplicate("a", 150) <> "@example.com"
-      changeset = User.registration_changeset(%User{}, %{email: email, password: "valid_password!"})
+
+      changeset =
+        User.registration_changeset(%User{}, %{email: email, password: "valid_password!"})
+
       assert %{email: [_]} = errors_on(changeset)
     end
 
     test "비밀번호가 8자 미만이면 에러를 반환한다" do
-      changeset = User.registration_changeset(%User{}, %{email: "test@example.com", password: "short"})
+      changeset =
+        User.registration_changeset(%User{}, %{email: "test@example.com", password: "short"})
+
       assert %{password: [_]} = errors_on(changeset)
     end
 
     test "비밀번호가 72자를 초과하면 에러를 반환한다" do
       password = String.duplicate("a", 73)
-      changeset = User.registration_changeset(%User{}, %{email: "test@example.com", password: password})
+
+      changeset =
+        User.registration_changeset(%User{}, %{email: "test@example.com", password: password})
+
       assert %{password: [_]} = errors_on(changeset)
     end
 
     test "hash_password: false 옵션으로 비밀번호를 해싱하지 않는다" do
-      changeset = User.registration_changeset(%User{}, %{email: "test@example.com", password: "valid_password!"}, hash_password: false)
+      changeset =
+        User.registration_changeset(
+          %User{},
+          %{email: "test@example.com", password: "valid_password!"},
+          hash_password: false
+        )
+
       assert changeset.valid?
       assert Ecto.Changeset.get_change(changeset, :password) == "valid_password!"
       refute Ecto.Changeset.get_change(changeset, :hashed_password)
     end
 
     test "validate_email: false 옵션으로 유니크 검증을 건너뛴다" do
-      changeset = User.registration_changeset(%User{}, %{email: "test@example.com", password: "valid_password!"}, validate_email: false)
+      changeset =
+        User.registration_changeset(
+          %User{},
+          %{email: "test@example.com", password: "valid_password!"},
+          validate_email: false
+        )
+
       assert changeset.valid?
     end
   end
@@ -71,19 +98,34 @@ defmodule DiscussAuth.Accounts.UserTest do
   describe "password_changeset/3" do
     test "유효한 비밀번호로 유효한 changeset을 반환한다" do
       user = %User{email: "test@example.com"}
-      changeset = User.password_changeset(user, %{password: "new_password!", password_confirmation: "new_password!"})
+
+      changeset =
+        User.password_changeset(user, %{
+          password: "new_password!",
+          password_confirmation: "new_password!"
+        })
+
       assert changeset.valid?
     end
 
     test "비밀번호 확인이 일치하지 않으면 에러를 반환한다" do
       user = %User{email: "test@example.com"}
-      changeset = User.password_changeset(user, %{password: "new_password!", password_confirmation: "different"})
+
+      changeset =
+        User.password_changeset(user, %{
+          password: "new_password!",
+          password_confirmation: "different"
+        })
+
       assert %{password_confirmation: [_]} = errors_on(changeset)
     end
 
     test "hash_password: false 옵션으로 비밀번호를 해싱하지 않는다" do
       user = %User{email: "test@example.com"}
-      changeset = User.password_changeset(user, %{password: "new_password!"}, hash_password: false)
+
+      changeset =
+        User.password_changeset(user, %{password: "new_password!"}, hash_password: false)
+
       assert changeset.valid?
       refute Ecto.Changeset.get_change(changeset, :hashed_password)
     end

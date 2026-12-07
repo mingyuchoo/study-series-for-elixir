@@ -3,8 +3,7 @@
     <div class="flex justify-between items-center">
       <h2 class="card-title">사용자 상세</h2>
       <a href={~p"/admin/users"} class="btn btn-ghost btn-sm">
-        <i class="material-icons">arrow_back</i>
-        목록으로
+        <i class="material-icons">arrow_back</i> 목록으로
       </a>
     </div>
 
@@ -13,19 +12,19 @@
     <dl>
       <div class="bg-base-200 px-4 py-4 sm:grid sm:grid-cols-3 sm:gap-4 rounded-lg mb-2">
         <dt class="text-sm font-medium text-base-content/60">이름</dt>
-        <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0"><%= @user.name %></dd>
+        <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0">{@user.name}</dd>
       </div>
       <div class="px-4 py-4 sm:grid sm:grid-cols-3 sm:gap-4 mb-2">
         <dt class="text-sm font-medium text-base-content/60">이메일</dt>
-        <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0"><%= @user.email %></dd>
+        <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0">{@user.email}</dd>
       </div>
       <div class="bg-base-200 px-4 py-4 sm:grid sm:grid-cols-3 sm:gap-4 rounded-lg mb-2">
         <dt class="text-sm font-medium text-base-content/60">역할</dt>
-        <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0"><%= @user.role %></dd>
+        <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0">{@user.role}</dd>
       </div>
       <div class="px-4 py-4 sm:grid sm:grid-cols-3 sm:gap-4">
         <dt class="text-sm font-medium text-base-content/60">주소</dt>
-        <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0"><%= @user.address %></dd>
+        <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0">{@user.address}</dd>
       </div>
     </dl>
 
