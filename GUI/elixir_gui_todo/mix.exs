@@ -5,7 +5,7 @@ defmodule ElixirGuiTodo.MixProject do
     [
       app: :elixir_gui_todo,
       version: "0.1.0",
-      elixir: "~> 1.20",
+      elixir: "~> 1.20.5",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
@@ -40,7 +40,7 @@ defmodule ElixirGuiTodo.MixProject do
   # Type `mix help deps` for examples and options.
   defp deps do
     [
-      {:phoenix, "~> 1.8.15"},
+      {:phoenix, "~> 1.8.17"},
       # Includes the upstream Elixir 1.20 compiler deprecation fix, not yet released on Hex.
       {:phoenix_ecto,
        github: "phoenixframework/phoenix_ecto", ref: "a0c342b5a57581037974cc992a23f4f89a77b29f"},

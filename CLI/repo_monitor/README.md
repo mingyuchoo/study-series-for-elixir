@@ -10,7 +10,7 @@
 
 ## 필수 요구 사항
 
-- Elixir ~> 1.16
+- Elixir ~> 1.20.5
 - OTP 27
 - Git
 - inotify-tools (Linux 시스템용)

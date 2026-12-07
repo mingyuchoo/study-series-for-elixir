@@ -9,7 +9,7 @@ defmodule DiscussWeb.MixProject do
       config_path: "../../config/config.exs",
       deps_path: "../../deps",
       lockfile: "../../mix.lock",
-      elixir: "~> 1.19",
+      elixir: "~> 1.20.5",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
@@ -52,7 +52,7 @@ defmodule DiscussWeb.MixProject do
     [
       {:discuss, in_umbrella: true},
       {:discuss_auth, in_umbrella: true},
-      {:phoenix, "~> 1.7.21"},
+      {:phoenix, "~> 1.8.17"},
       {:phoenix_ecto, "~> 4.6"},
       {:phoenix_html, "~> 4.2"},
       {:phoenix_live_reload, "~> 1.6", only: :dev},

@@ -9,7 +9,7 @@ defmodule PlayaWeb.MixProject do
       config_path: "../../config/config.exs",
       deps_path: "../../deps",
       lockfile: "../../mix.lock",
-      elixir: "~> 1.19",
+      elixir: "~> 1.20.5",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
@@ -43,7 +43,7 @@ defmodule PlayaWeb.MixProject do
   # Type `mix help deps` for examples and options.
   defp deps do
     [
-      {:phoenix, "~> 1.8"},
+      {:phoenix, "~> 1.8.17"},
       {:phoenix_ecto, "~> 4.7"},
       {:phoenix_html, "~> 4.0"},
       {:phoenix_live_reload, "~> 1.6", only: :dev},

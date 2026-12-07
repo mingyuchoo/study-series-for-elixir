@@ -1,6 +1,6 @@
 # Discuss
 
-Discuss는 Phoenix(버전 1.7.21) 기반의 Elixir **엄브렐라(umbrella)** 웹 애플리케이션입니다. PostgreSQL 데이터베이스를 사용하며, Tailwind와 esbuild로 프론트엔드 자산을 빌드합니다. 회원가입/로그인 인증, 마크다운 지원 토픽 관리, REST API를 포함합니다.
+Discuss는 Phoenix(버전 1.8.17) 기반의 Elixir **엄브렐라(umbrella)** 웹 애플리케이션입니다. PostgreSQL 데이터베이스를 사용하며, Tailwind와 esbuild로 프론트엔드 자산을 빌드합니다. 회원가입/로그인 인증, 마크다운 지원 토픽 관리, REST API를 포함합니다.
 
 ## 프로젝트 구조 (Umbrella)
 

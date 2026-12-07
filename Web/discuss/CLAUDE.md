@@ -51,7 +51,7 @@ make release  # Docker build + run
 
 ## Architecture
 
-This is an **Elixir umbrella application** using Phoenix 1.7 with Bandit as the HTTP adapter.
+This is an **Elixir umbrella application** using Phoenix 1.8.17 with Bandit as the HTTP adapter.
 
 ### App dependency chain
 

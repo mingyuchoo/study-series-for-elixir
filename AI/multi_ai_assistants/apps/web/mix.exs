@@ -9,7 +9,7 @@ defmodule Web.MixProject do
       config_path: "../../config/config.exs",
       deps_path: "../../deps",
       lockfile: "../../mix.lock",
-      elixir: "~> 1.20",
+      elixir: "~> 1.20.5",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
@@ -30,7 +30,7 @@ defmodule Web.MixProject do
   defp deps do
     [
       {:core, in_umbrella: true},
-      {:phoenix, "~> 1.8.15"},
+      {:phoenix, "~> 1.8.17"},
       {:phoenix_ecto, "~> 4.7.0"},
       {:phoenix_html, "~> 4.3.0"},
       {:phoenix_live_reload, "~> 1.7.0", only: :dev},

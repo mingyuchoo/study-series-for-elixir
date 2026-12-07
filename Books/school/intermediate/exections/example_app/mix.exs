@@ -5,7 +5,7 @@ defmodule ExampleApp.MixProject do
     [
       app: :example_app,
       version: "0.1.0",
-      elixir: "~> 1.19",
+      elixir: "~> 1.20.5",
       escript: escript()
     ]
   end

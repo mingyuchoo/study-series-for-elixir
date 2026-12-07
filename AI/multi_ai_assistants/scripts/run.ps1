@@ -18,7 +18,7 @@ $ErlangHomeCandidates = @(
 )
 
 $ElixirHomeCandidates = @(
-    (Join-Path $HOME '.asdf\installs\elixir\1.20.4-otp-29'),
+    (Join-Path $HOME '.asdf\installs\elixir\1.20.5-otp-29'),
     'C:\Program Files\Elixir'
 )
 

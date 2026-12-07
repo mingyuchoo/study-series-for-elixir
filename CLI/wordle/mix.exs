@@ -5,7 +5,7 @@ defmodule WordleGame.MixProject do
     [
       app: :wordle_game,
       version: "0.1.0",
-      elixir: "~> 1.14",
+      elixir: "~> 1.20.5",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
       escript: escript()

@@ -21,7 +21,7 @@ Azure OpenAI API(gpt-5-mini)와 다중 에이전트(Supervisor + Worker) 오케�
 ## 기술 스택
 
 - **언어**: Elixir 1.20.5 / OTP 29.1.1
-- **웹 프레임워크**: Phoenix 1.8.15 + LiveView 1.2.12 + Bandit 1.12.5
+- **웹 프레임워크**: Phoenix 1.8.17 + LiveView 1.2.12 + Bandit 1.12.5
 - **데이터베이스**: SQLite3 (Ecto)
 - **AI**: Azure OpenAI API (gpt-5-mini)
 - **인증**: bcrypt_elixir

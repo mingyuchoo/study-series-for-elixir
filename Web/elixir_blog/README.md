@@ -24,7 +24,7 @@ Phoenix LiveView로 구축된 Elixir 기술 블로그 플랫폼으로, Elixir와
 
 ### 기술 스택
 
-- **Phoenix 1.8.3** LiveView 1.1.0 포함
+- **Phoenix 1.8.17** LiveView 1.1.34 포함
 - **SQLite 데이터베이스** Ecto ORM 사용
 - **Tailwind CSS v4** 스타일링용
 - **Earmark** 마크다운 파싱용
@@ -37,7 +37,7 @@ Phoenix LiveView로 구축된 Elixir 기술 블로그 플랫폼으로, Elixir와
 
 ### 사전 요구사항
 
-- Elixir 1.20+
+- Elixir 1.20.5+
 - Phoenix 1.8+
 - SQLite
 

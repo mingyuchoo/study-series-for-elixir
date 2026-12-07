@@ -9,9 +9,9 @@
 #   - https://hub.docker.com/r/hexpm/elixir/tags - for the build image
 #   - https://hub.docker.com/_/debian?tab=tags&page=1&name=bullseye-20240904-slim - for the release image
 #   - https://pkgs.org/ - resource for finding needed packages
-#   - Ex: hexpm/elixir:1.19.4-erlang-28.2-debian-bullseye-20241223-slim
+#   - Ex: hexpm/elixir:1.20.5-erlang-28.2-debian-bullseye-20241223-slim
 #
-ARG ELIXIR_VERSION=1.19.4
+ARG ELIXIR_VERSION=1.20.5
 ARG OTP_VERSION=28.2
 ARG DEBIAN_VERSION=bullseye-20241223-slim
 
