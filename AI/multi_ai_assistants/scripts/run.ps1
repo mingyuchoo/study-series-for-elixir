@@ -13,7 +13,7 @@ $ProjectRoot = Split-Path -Parent $ScriptDir
 # Elixir/Erlang 경로 설정 (.tool-versions 기준, asdf 사용 시)
 # Windows 의 Elixir/Erlang 설치 경로가 다르면 시스템 PATH 또는 Program Files 설치본을 사용합니다.
 $ErlangHomeCandidates = @(
-    (Join-Path $HOME '.asdf\installs\erlang\29.1.1'),
+    (Join-Path $HOME '.asdf\installs\erlang\29.1.2'),
     'C:\Program Files\Erlang OTP'
 )
 

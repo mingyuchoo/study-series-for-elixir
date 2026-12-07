@@ -2,7 +2,7 @@
 
 ## 개요
 
-Sequence 애플리케이션은 숫자 시퀀스를 관리하는 OTP 27 기반 Elixir 애플리케이션입니다. 이 애플리케이션은 GenServer를 사용하여 상태를 관리하고, Supervisor를 통해 프로세스를 감독합니다.
+Sequence 애플리케이션은 숫자 시퀀스를 관리하는 OTP 29.1.2 기반 Elixir 애플리케이션입니다. 이 애플리케이션은 GenServer를 사용하여 상태를 관리하고, Supervisor를 통해 프로세스를 감독합니다.
 
 ## 사용 방법
 
@@ -60,7 +60,7 @@ mix run -e "Sequence.main([\"50\"])"
 
 ### 릴리스 빌드 및 실행
 
-OTP 27에서는 내장된 mix release 기능을 사용하여 배포 가능한 릴리스를 만들 수 있습니다.
+OTP 29.1.2에서는 내장된 mix release 기능을 사용하여 배포 가능한 릴리스를 만들 수 있습니다.
 
 ```bash
 # 릴리스 빌드

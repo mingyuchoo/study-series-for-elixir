@@ -85,7 +85,7 @@ Phoenix 1.8 기반의 Elixir 우산(Umbrella) 프로젝트로, 사용자 관리,
 
 | 카테고리 | 기술 | 버전 |
 | --- | --- | --- |
-| **언어** | Elixir | 1.20.5+ (OTP 28) |
+| **언어** | Elixir | 1.20.5+ (OTP 29.1.2) |
 | **프레임워크** | Phoenix | 1.8.17 |
 | **UI** | Phoenix LiveView | 1.1.28 |
 | **데이터베이스** | PostgreSQL + Ecto SQL | 3.13.5 |
@@ -160,7 +160,7 @@ end
 ### 요구사항
 
 - Elixir 1.20.5+
-- Erlang/OTP 28+
+- Erlang/OTP 29.1.2+
 - PostgreSQL 14+
 - Node.js 18+ (프론트엔드 에셋용)
 
