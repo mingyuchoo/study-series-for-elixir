@@ -38,11 +38,11 @@ defmodule Productivity.MixProject do
     [
       {:dns_cluster, "~> 0.1"},
       {:phoenix_pubsub, "~> 2.1"},
-      {:ecto_sql, "~> 3.13"},
-      {:postgrex, "~> 0.21"},
+      {:ecto_sql, "~> 3.15"},
+      {:postgrex, "~> 0.23"},
       {:jason, "~> 1.2"},
-      {:swoosh, "~> 1.19"},
-      {:finch, "~> 0.20"},
+      {:swoosh, "~> 1.31"},
+      {:finch, "~> 0.25"},
       {:playa, in_umbrella: true}
     ]
   end
