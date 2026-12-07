@@ -240,7 +240,7 @@ mix run --no-halt -e "Core.MCP.Transport.Stdio.start()"
 
 ## UI / 디자인 시스템
 
-- **Tailwind CSS 4.3.3** (Phoenix standalone CLI) + **daisyUI 5.7.47**(라이트/다크 테마) + **Heroicons 2.2.0**.
+- **Tailwind CSS 4.3.3** (Phoenix standalone CLI) + **daisyUI 5.8.3**(라이트/다크 테마) + **Heroicons 2.2.0**.
 - Heroicons 는 `apps/web/mix.exs`에 git 의존성으로 포함되어 `deps/heroicons/optimized` 에서 SVG 를 읽고, `apps/web/assets/vendor/heroicons.js` Tailwind 플러그인이 `hero-*` 유틸리티 클래스를 생성합니다. `<.icon name="hero-x-mark" />` 형태로 사용합니다.
 - 자산 빌드 산출물은 `apps/web/priv/static/assets/` 로 출력되며, 개발 환경에서는 watcher(`esbuild --watch`, `tailwind --watch`)가 자동으로 재빌드합니다.
 - Tailwind 소스 경로, 플러그인, LiveView 변형과 라이트/다크 테마는 `apps/web/assets/css/app.css`에서 설정합니다. daisyUI, topbar, forms, typography는 npm 패키지로 관리하며 `mix assets.setup`이 `npm ci --include=dev`로 잠금 파일의 버전을 설치합니다. `NODE_ENV=production`에서도 자산 빌드에 필요한 개발 의존성을 설치합니다. Tailwind CLI와 npm `tailwindcss`는 동일한 버전을 사용합니다.

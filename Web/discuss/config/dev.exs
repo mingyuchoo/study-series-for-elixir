@@ -18,11 +18,9 @@ config :discuss_web, DiscussWeb.Endpoint,
   watchers: [
     esbuild: {Esbuild, :install_and_run, [:discuss_web, ~w(--sourcemap=inline --watch)]},
     npx: [
-      "tailwindcss",
-      "--config=tailwind.config.js",
+      "@tailwindcss/cli",
       "--input=css/app.css",
       "--output=../priv/static/assets/app.css",
-      "--postcss",
       "--watch",
       cd: Path.expand("../apps/discuss_web/assets", __DIR__)
     ]
