@@ -31,6 +31,12 @@ defmodule Discuss.MarkdownTest do
       result = Markdown.to_html("```elixir\nIO.puts(\"hello\")\n```")
       assert result =~ "<code"
     end
+
+    test "위험한 HTML 및 XSS 페이로드를 안전하게 제거한다" do
+      result = Markdown.to_html("<script>alert('xss')</script>[클릭](javascript:alert(1))")
+      refute result =~ "<script"
+      refute result =~ "javascript:"
+    end
   end
 
   describe "excerpt/2" do

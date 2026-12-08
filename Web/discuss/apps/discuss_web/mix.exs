@@ -56,7 +56,7 @@ defmodule DiscussWeb.MixProject do
       {:phoenix_ecto, "~> 4.6"},
       {:phoenix_html, "~> 4.2"},
       {:phoenix_live_reload, "~> 1.6", only: :dev},
-      {:phoenix_live_view, "~> 1.0.10"},
+      {:phoenix_live_view, "~> 1.2"},
       {:floki, "~> 0.37.1", only: :test},
       {:phoenix_live_dashboard, "~> 0.8.7"},
       {:esbuild, "~> 0.9", runtime: Mix.env() == :dev},

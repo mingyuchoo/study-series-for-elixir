@@ -11,8 +11,15 @@ defmodule Discuss.Markdown do
   def to_html(""), do: ""
 
   def to_html(markdown) when is_binary(markdown) do
-    markdown
-    |> Earmark.as_html!(compact_output: true)
+    MDEx.to_html!(markdown,
+      extension: [
+        strikethrough: true,
+        table: true,
+        autolink: true,
+        tasklist: true
+      ],
+      sanitize: MDEx.Document.default_sanitize_options()
+    )
   end
 
   @doc """

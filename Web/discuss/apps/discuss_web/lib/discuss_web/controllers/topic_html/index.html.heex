@@ -12,8 +12,8 @@
       </a>
     </div>
   </div>
-  
-<!-- 검색 & 필터 -->
+
+  <!-- 검색 & 필터 -->
   <div class="mt-4">
     <form action={~p"/topics"} method="get" class="flex flex-wrap gap-3 items-center">
       <div class="flex-1 min-w-[200px]">
@@ -127,8 +127,8 @@
       </div>
     <% end %>
   </div>
-  
-<!-- 페이지네이션 -->
+
+  <!-- 페이지네이션 -->
   <%= if @total > @per_page do %>
     <% total_pages = ceil(@total / @per_page) %>
     <div class="mt-4 flex items-center justify-between">

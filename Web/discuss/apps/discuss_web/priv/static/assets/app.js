@@ -22,6 +22,18 @@
     return a;
   };
   var __spreadProps = (a, b2) => __defProps(a, __getOwnPropDescs(b2));
+  var __objRest = (source, exclude) => {
+    var target = {};
+    for (var prop in source)
+      if (__hasOwnProp.call(source, prop) && exclude.indexOf(prop) < 0)
+        target[prop] = source[prop];
+    if (source != null && __getOwnPropSymbols)
+      for (var prop of __getOwnPropSymbols(source)) {
+        if (exclude.indexOf(prop) < 0 && __propIsEnum.call(source, prop))
+          target[prop] = source[prop];
+      }
+    return target;
+  };
   var __commonJS = (cb, mod) => function __require() {
     return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
   };
@@ -374,7 +386,7 @@
     /**
      * @private
      */
-    matchReceive({ status, response, _ref }) {
+    matchReceive({ status, response, _ref: _ref2 }) {
       this.recHooks.filter((h) => h.status === status).forEach((h) => h.callback(response));
     }
     /**
@@ -677,7 +689,7 @@
      * @param {integer} ref
      * @returns {Object}
      */
-    onMessage(_event, payload, _ref) {
+    onMessage(_event, payload, _ref2) {
       return payload;
     }
     /**
@@ -2021,7 +2033,9 @@
     "phx-focus-loading",
     "phx-hook-loading"
   ];
+  var PHX_DROP_TARGET_ACTIVE_CLASS = "phx-drop-target-active";
   var PHX_COMPONENT = "data-phx-component";
+  var PHX_VIEW_REF = "data-phx-view";
   var PHX_LIVE_LINK = "data-phx-link";
   var PHX_TRACK_STATIC = "track-static";
   var PHX_LINK_STATE = "data-phx-link-state";
@@ -2033,6 +2047,7 @@
   var PHX_UPLOAD_REF = "data-phx-upload-ref";
   var PHX_PREFLIGHTED_REFS = "data-phx-preflighted-refs";
   var PHX_DONE_REFS = "data-phx-done-refs";
+  var PHX_ERROR_REFS = "data-phx-error-refs";
   var PHX_DROP_TARGET = "drop-target";
   var PHX_ACTIVE_ENTRY_REFS = "data-phx-active-refs";
   var PHX_LIVE_FILE_UPDATED = "phx:live-file:updated";
@@ -2049,9 +2064,24 @@
   var PHX_ROOT_ID = "data-phx-root-id";
   var PHX_VIEWPORT_TOP = "viewport-top";
   var PHX_VIEWPORT_BOTTOM = "viewport-bottom";
+  var PHX_VIEWPORT_OVERRUN_TARGET = "viewport-overrun-target";
   var PHX_TRIGGER_ACTION = "trigger-action";
   var PHX_HAS_FOCUSED = "phx-has-focused";
-  var FOCUSABLE_INPUTS = ["text", "textarea", "number", "email", "password", "search", "tel", "url", "date", "time", "datetime-local", "color", "range"];
+  var FOCUSABLE_INPUTS = [
+    "text",
+    "textarea",
+    "number",
+    "email",
+    "password",
+    "search",
+    "tel",
+    "url",
+    "date",
+    "time",
+    "datetime-local",
+    "color",
+    "range"
+  ];
   var CHECKABLE_INPUTS = ["checkbox", "radio"];
   var PHX_HAS_SUBMITTED = "phx-has-submitted";
   var PHX_SESSION = "data-phx-session";
@@ -2066,11 +2096,18 @@
   var PHX_DEBOUNCE = "debounce";
   var PHX_THROTTLE = "throttle";
   var PHX_UPDATE = "update";
+  var PHX_PATCH_FOCUSED = "patch-focused";
   var PHX_STREAM = "stream";
   var PHX_STREAM_REF = "data-phx-stream";
+  var PHX_PORTAL = "data-phx-portal";
+  var PHX_TELEPORTED_REF = "data-phx-teleported";
+  var PHX_TELEPORTED_SRC = "data-phx-teleported-src";
+  var PHX_RUNTIME_HOOK = "data-phx-runtime-hook";
+  var PHX_LV_PID = "data-phx-pid";
   var PHX_KEY = "key";
   var PHX_PRIVATE = "phxPrivate";
   var PHX_AUTO_RECOVER = "auto-recover";
+  var PHX_NO_UNUSED_FIELD = "no-unused-field";
   var PHX_LV_DEBUG = "phx:live-socket:debug";
   var PHX_LV_PROFILE = "phx:live-socket:profiling";
   var PHX_LV_LATENCY_SIM = "phx:live-socket:latency-sim";
@@ -2092,18 +2129,22 @@
     throttle: 300
   };
   var PHX_PENDING_ATTRS = [PHX_REF_LOADING, PHX_REF_SRC, PHX_REF_LOCK];
-  var DYNAMICS = "d";
   var STATIC = "s";
   var ROOT = "r";
   var COMPONENTS = "c";
+  var KEYED = "k";
+  var KEYED_COUNT = "kc";
+  var KEYED_MOVED = "km";
   var EVENTS = "e";
   var REPLY = "r";
   var TITLE = "t";
   var TEMPLATES = "p";
   var STREAM = "stream";
+  var PHX_LV_DIAGNOSTIC_EVENT = "phx:live-view:diagnostic";
+  var PHX_LV_DIAGNOSTIC_VERSION = 1;
   var EntryUploader = class {
     constructor(entry, config, liveSocket2) {
-      let { chunk_size, chunk_timeout } = config;
+      const { chunk_size, chunk_timeout } = config;
       this.liveSocket = liveSocket2;
       this.entry = entry;
       this.offset = 0;
@@ -2111,34 +2152,57 @@
       this.chunkTimeout = chunk_timeout;
       this.chunkTimer = null;
       this.errored = false;
-      this.uploadChannel = liveSocket2.channel(`lvu:${entry.ref}`, { token: entry.metadata() });
+      this.uploadChannel = liveSocket2.channel(`lvu:${entry.ref}`, {
+        token: entry.metadata()
+      });
     }
     error(reason) {
       if (this.errored) {
         return;
       }
+      this.entry.view.cancelSubmit(this.entry.fileEl.form, {
+        reason: "upload-failed",
+        inputs: [this.entry.fileEl]
+      });
       this.uploadChannel.leave();
       this.errored = true;
-      clearTimeout(this.chunkTimer);
+      this.chunkTimer != null && clearTimeout(this.chunkTimer);
+      if (reason === "writer_error") {
+        this.entry.fail(reason, false);
+        return;
+      }
       this.entry.error(reason);
     }
     upload() {
       this.uploadChannel.onError((reason) => this.error(reason));
-      this.uploadChannel.join().receive("ok", (_data) => this.readNextChunk()).receive("error", (reason) => this.error(reason));
+      this.uploadChannel.join().receive("ok", (_data) => this.readNextChunk()).receive("error", ({ reason }) => this.error(reason));
     }
     isDone() {
       return this.offset >= this.entry.file.size;
     }
     readNextChunk() {
-      let reader = new window.FileReader();
-      let blob = this.entry.file.slice(this.offset, this.chunkSize + this.offset);
+      const reader = new window.FileReader();
+      const blob = this.entry.file.slice(
+        this.offset,
+        this.chunkSize + this.offset
+      );
+      const onError = () => {
+        this.entry.view.logError(
+          "upload.read-failed",
+          "Read error: " + (reader.error || "aborted"),
+          { entry: this.entry, offset: this.offset }
+        );
+        this.error("failed");
+      };
+      reader.onerror = onError;
+      reader.onabort = onError;
       reader.onload = (e) => {
-        if (e.target.error === null) {
-          this.offset += e.target.result.byteLength;
-          this.pushChunk(e.target.result);
-        } else {
-          return logError("Read error: " + e.target.error);
-        }
+        this.offset += /** @type {ArrayBuffer} */
+        e.target.result.byteLength;
+        this.pushChunk(
+          /** @type {ArrayBuffer} */
+          e.target.result
+        );
       };
       reader.readAsArrayBuffer(blob);
     }
@@ -2149,36 +2213,93 @@
       this.uploadChannel.push("chunk", chunk, this.chunkTimeout).receive("ok", () => {
         this.entry.progress(this.offset / this.entry.file.size * 100);
         if (!this.isDone()) {
-          this.chunkTimer = setTimeout(() => this.readNextChunk(), this.liveSocket.getLatencySim() || 0);
+          this.chunkTimer = setTimeout(
+            () => this.readNextChunk(),
+            this.liveSocket.getLatencySim() || 0
+          );
         }
-      }).receive("error", ({ reason }) => this.error(reason));
+      }).receive("error", ({ reason }) => this.error(reason)).receive("timeout", () => this.error("timeout"));
     }
   };
-  var logError = (msg, obj) => console.error && console.error(msg, obj);
+  var dispatchDiagnostic = (diagnostic) => {
+    window.dispatchEvent(
+      new CustomEvent(PHX_LV_DIAGNOSTIC_EVENT, {
+        detail: __spreadValues({
+          version: PHX_LV_DIAGNOSTIC_VERSION
+        }, diagnostic)
+      })
+    );
+  };
+  var logError = (code, message, metadata, context) => {
+    console.error && console.error(message, metadata);
+    dispatchDiagnostic(__spreadValues({
+      level: "error",
+      code,
+      message,
+      metadata
+    }, context));
+  };
+  var ensureSameOrigin = (href, kind) => {
+    let url;
+    try {
+      url = new URL(href, window.location.href);
+    } catch (e) {
+      throw new Error(
+        `expected ${kind} destination to be a valid URL, got: ${href}`
+      );
+    }
+    if (url.origin !== window.location.origin) {
+      throw new Error(
+        `cannot ${kind} to "${href}" because its origin does not match the current origin "${window.location.origin}". Use window.location directly for cross-origin navigation.`
+      );
+    }
+  };
+  var resolveURL = (href) => {
+    try {
+      return new URL(href, document.baseURI).href;
+    } catch (e) {
+      return href;
+    }
+  };
   var isCid = (cid) => {
-    let type = typeof cid;
+    const type = typeof cid;
     return type === "number" || type === "string" && /^(0|[1-9]\d*)$/.test(cid);
   };
-  function detectDuplicateIds() {
-    let ids = /* @__PURE__ */ new Set();
-    let elems = document.querySelectorAll("*[id]");
+  function detectDuplicateIds(reportError = logError) {
+    const ids = /* @__PURE__ */ new Map();
+    const elems = document.querySelectorAll("*[id]");
     for (let i = 0, len = elems.length; i < len; i++) {
-      if (ids.has(elems[i].id)) {
-        console.error(`Multiple IDs detected: ${elems[i].id}. Ensure unique element ids.`);
+      const id = elems[i].id;
+      const existing = ids.get(id);
+      if (existing) {
+        reportError(
+          "dom.duplicate-id",
+          `Multiple IDs detected: ${id}. Ensure unique element ids.`,
+          { id, elements: [existing, elems[i]] },
+          { attribution: "app" }
+        );
       } else {
-        ids.add(elems[i].id);
+        ids.set(id, elems[i]);
       }
     }
   }
-  function detectInvalidStreamInserts(inserts) {
-    const errors = /* @__PURE__ */ new Set();
+  function detectInvalidStreamInserts(inserts, reportError = logError) {
+    const invalidContainers = /* @__PURE__ */ new Set();
     Object.keys(inserts).forEach((id) => {
       const streamEl = document.getElementById(id);
       if (streamEl && streamEl.parentElement && streamEl.parentElement.getAttribute("phx-update") !== "stream") {
-        errors.add(`The stream container with id "${streamEl.parentElement.id}" is missing the phx-update="stream" attribute. Ensure it is set for streams to work properly.`);
+        invalidContainers.add(streamEl.parentElement);
       }
     });
-    errors.forEach((error) => console.error(error));
+    invalidContainers.forEach((container) => {
+      const id = container.id;
+      reportError(
+        "dom.invalid-stream-container",
+        `The stream container with id "${id}" is missing the phx-update="stream" attribute. Ensure it is set for streams to work properly.`,
+        { id, container },
+        { attribution: "app" }
+      );
+    });
   }
   var debug = (view, kind, msg, obj) => {
     if (view.liveSocket.isDebugEnabled()) {
@@ -2191,12 +2312,20 @@
   var clone = (obj) => {
     return JSON.parse(JSON.stringify(obj));
   };
-  var closestPhxBinding = (el, binding, borderEl) => {
+  var deepClone = (obj) => {
+    if ("structuredClone" in window) {
+      return structuredClone(obj);
+    } else {
+      return JSON.parse(JSON.stringify(obj));
+    }
+  };
+  var closestPhxBinding = (startEl, binding, borderEl) => {
+    let el = startEl;
     do {
-      if (el.matches(`[${binding}]`) && !el.disabled) {
+      if (el.matches(`[${binding}]`) && !("disabled" in el && el.disabled)) {
         return el;
       }
-      el = el.parentElement || el.parentNode;
+      el = el.parentElement;
     } while (el !== null && el.nodeType === 1 && !(borderEl && borderEl.isSameNode(el) || el.matches(PHX_VIEW_SELECTOR)));
     return null;
   };
@@ -2205,7 +2334,7 @@
   };
   var isEqualObj = (obj1, obj2) => JSON.stringify(obj1) === JSON.stringify(obj2);
   var isEmpty = (obj) => {
-    for (let x2 in obj) {
+    for (const x2 in obj) {
       return false;
     }
     return true;
@@ -2213,9 +2342,19 @@
   var maybe = (el, callback) => el && callback(el);
   var channelUploader = function(entries2, onError, resp, liveSocket2) {
     entries2.forEach((entry) => {
-      let entryUploader = new EntryUploader(entry, resp.config, liveSocket2);
+      const entryUploader = new EntryUploader(entry, resp.config, liveSocket2);
       entryUploader.upload();
     });
+  };
+  var eventContainsFiles = (e) => {
+    if (e.dataTransfer.types) {
+      for (let i = 0; i < e.dataTransfer.types.length; i++) {
+        if (e.dataTransfer.types[i] === "Files") {
+          return true;
+        }
+      }
+    }
+    return false;
   };
   var Browser = {
     canPushState() {
@@ -2225,9 +2364,9 @@
       return localStorage.removeItem(this.localKey(namespace, subkey));
     },
     updateLocal(localStorage, namespace, subkey, initial, func) {
-      let current = this.getLocal(localStorage, namespace, subkey);
-      let key = this.localKey(namespace, subkey);
-      let newVal = current === null ? initial : func(current);
+      const current = this.getLocal(localStorage, namespace, subkey);
+      const key = this.localKey(namespace, subkey);
+      const newVal = current === null ? initial : func(current);
       localStorage.setItem(key, JSON.stringify(newVal));
       return newVal;
     },
@@ -2238,20 +2377,24 @@
       if (!this.canPushState()) {
         return;
       }
-      history.replaceState(callback(history.state || {}), "", window.location.href);
+      history.replaceState(
+        callback(history.state || {}),
+        "",
+        window.location.href
+      );
     },
     pushState(kind, meta, to) {
       if (this.canPushState()) {
         if (to !== window.location.href) {
           if (meta.type == "redirect" && meta.scroll) {
-            let currentState = history.state || {};
+            const currentState = history.state || {};
             currentState.scroll = meta.scroll;
             history.replaceState(currentState, "", window.location.href);
           }
           delete meta.scroll;
           history[kind + "State"](meta, "", to || null);
           window.requestAnimationFrame(() => {
-            let hashEl = this.getHashTargetEl(window.location.hash);
+            const hashEl = this.getHashTargetEl(window.location.hash);
             if (hashEl) {
               hashEl.scrollIntoView();
             } else if (meta.type === "redirect") {
@@ -2259,31 +2402,30 @@
             }
           });
         }
-      } else {
+      } else if (to) {
         this.redirect(to);
       }
     },
     setCookie(name, value, maxAgeSeconds) {
-      let expires = typeof maxAgeSeconds === "number" ? ` max-age=${maxAgeSeconds};` : "";
+      const expires = typeof maxAgeSeconds === "number" ? ` max-age=${maxAgeSeconds};` : "";
       document.cookie = `${name}=${value};${expires} path=/`;
-    },
-    getCookie(name) {
-      return document.cookie.replace(new RegExp(`(?:(?:^|.*;s*)${name}s*=s*([^;]*).*$)|^.*$`), "$1");
     },
     deleteCookie(name) {
       document.cookie = `${name}=; max-age=-1; path=/`;
     },
-    redirect(toURL, flash) {
+    redirect(toURL, flash = null, navigate = (url) => {
+      window.location.href = url;
+    }) {
       if (flash) {
         this.setCookie("__phoenix_flash__", flash, 60);
       }
-      window.location = toURL;
+      navigate(toURL);
     },
     localKey(namespace, subkey) {
       return `${namespace}-${subkey}`;
     },
     getHashTargetEl(maybeHash) {
-      let hash = maybeHash.toString().substring(1);
+      const hash = maybeHash.toString().substring(1);
       if (hash === "") {
         return;
       }
@@ -2293,7 +2435,22 @@
   var browser_default = Browser;
   var DOM = {
     byId(id) {
-      return document.getElementById(id) || logError(`no id found for ${id}`);
+      return document.getElementById(id) || logError(
+        "dom.element-not-found",
+        `no id found for ${id}`,
+        { id },
+        { attribution: "internal" }
+      );
+    },
+    elementFromTarget(target) {
+      if (!(target instanceof Node)) {
+        return null;
+      }
+      if (target.nodeType === Node.ELEMENT_NODE) {
+        return target;
+      } else {
+        return target.parentElement;
+      }
     },
     removeClass(el, className) {
       el.classList.remove(className);
@@ -2305,13 +2462,11 @@
       if (!node) {
         return [];
       }
-      let array = Array.from(node.querySelectorAll(query));
-      return callback ? array.forEach(callback) : array;
-    },
-    childNodeLength(html2) {
-      let template = document.createElement("template");
-      template.innerHTML = html2;
-      return template.content.childElementCount;
+      const array = Array.from(node.querySelectorAll(query));
+      if (callback) {
+        array.forEach(callback);
+      }
+      return array;
     },
     isUploadInput(el) {
       return el.type === "file" && el.getAttribute(PHX_UPLOAD_REF) !== null;
@@ -2321,24 +2476,41 @@
     },
     findUploadInputs(node) {
       const formId = node.id;
-      const inputsOutsideForm = this.all(document, `input[type="file"][${PHX_UPLOAD_REF}][form="${formId}"]`);
-      return this.all(node, `input[type="file"][${PHX_UPLOAD_REF}]`).concat(inputsOutsideForm);
+      const inputsOutsideForm = this.all(
+        document,
+        `input[type="file"][${PHX_UPLOAD_REF}][form="${formId}"]`
+      );
+      return this.all(node, `input[type="file"][${PHX_UPLOAD_REF}]`).concat(
+        inputsOutsideForm
+      );
     },
-    findComponentNodeList(node, cid) {
-      return this.filterWithinSameLiveView(this.all(node, `[${PHX_COMPONENT}="${cid}"]`), node);
+    findComponent(viewId, cid, doc2 = document) {
+      return doc2.querySelector(
+        `[${PHX_VIEW_REF}="${viewId}"][${PHX_COMPONENT}="${cid}"]`
+      );
+    },
+    getComponent(viewId, cid, doc2 = document) {
+      const el = this.findComponent(viewId, cid, doc2);
+      if (!el) {
+        throw new Error(
+          `no component found matching viewId ${viewId} and cid ${cid}`
+        );
+      }
+      return el;
     },
     isPhxDestroyed(node) {
       return node.id && DOM.private(node, "destroyed") ? true : false;
     },
-    wantsNewTab(e) {
-      let wantsNewTab = e.ctrlKey || e.shiftKey || e.metaKey || e.button && e.button === 1;
-      let isDownload = e.target instanceof HTMLAnchorElement && e.target.hasAttribute("download");
-      let isTargetBlank = e.target.hasAttribute("target") && e.target.getAttribute("target").toLowerCase() === "_blank";
-      let isTargetNamedTab = e.target.hasAttribute("target") && !e.target.getAttribute("target").startsWith("_");
+    wantsNewTab(e, el = e.target) {
+      const wantsNewTab = e.ctrlKey || e.shiftKey || e.metaKey || e.button && e.button === 1;
+      const isDownload = el instanceof HTMLAnchorElement && el.hasAttribute("download");
+      const target = e.submitter && e.submitter.hasAttribute("formtarget") ? e.submitter.getAttribute("formtarget") : el.getAttribute("target");
+      const isTargetBlank = target !== null && target.toLowerCase() === "_blank";
+      const isTargetNamedTab = target !== null && target !== "" && !target.startsWith("_");
       return wantsNewTab || isTargetBlank || isDownload || isTargetNamedTab;
     },
     isUnloadableFormSubmit(e) {
-      let isDialogSubmit = e.target && e.target.getAttribute("method") === "dialog" || e.submitter && e.submitter.getAttribute("formmethod") === "dialog";
+      const isDialogSubmit = e.target && e.target.getAttribute("method") === "dialog" || e.submitter && e.submitter.getAttribute("formmethod") === "dialog";
       if (isDialogSubmit) {
         return false;
       } else {
@@ -2346,7 +2518,7 @@
       }
     },
     isNewPageClick(e, currentLocation) {
-      let href = e.target instanceof HTMLAnchorElement ? e.target.getAttribute("href") : null;
+      const href = e.target instanceof HTMLAnchorElement ? e.target.getAttribute("href") : null;
       let url;
       if (e.defaultPrevented || href === null || this.wantsNewTab(e)) {
         return false;
@@ -2380,7 +2552,7 @@
       this.putPrivate(el, "destroyed", true);
     },
     findPhxChildrenInFragment(html2, parentId) {
-      let template = document.createElement("template");
+      const template = document.createElement("template");
       template.innerHTML = html2;
       return this.findPhxChildren(template.content, parentId);
     },
@@ -2396,34 +2568,20 @@
     findPhxChildren(el, parentId) {
       return this.all(el, `${PHX_VIEW_SELECTOR}[${PHX_PARENT_ID}="${parentId}"]`);
     },
-    findExistingParentCIDs(node, cids) {
-      let parentCids = /* @__PURE__ */ new Set();
-      let childrenCids = /* @__PURE__ */ new Set();
+    findExistingParentCIDs(viewId, cids) {
+      const parentCids = /* @__PURE__ */ new Set();
+      const childrenCids = /* @__PURE__ */ new Set();
       cids.forEach((cid) => {
-        this.filterWithinSameLiveView(this.all(node, `[${PHX_COMPONENT}="${cid}"]`), node).forEach((parent) => {
+        this.all(
+          document,
+          `[${PHX_VIEW_REF}="${viewId}"][${PHX_COMPONENT}="${cid}"]`
+        ).forEach((parent) => {
           parentCids.add(cid);
-          this.filterWithinSameLiveView(this.all(parent, `[${PHX_COMPONENT}]`), parent).map((el) => parseInt(el.getAttribute(PHX_COMPONENT))).forEach((childCID) => childrenCids.add(childCID));
+          this.all(parent, `[${PHX_VIEW_REF}="${viewId}"][${PHX_COMPONENT}]`).map((el) => parseInt(el.getAttribute(PHX_COMPONENT))).forEach((childCID) => childrenCids.add(childCID));
         });
       });
       childrenCids.forEach((childCid) => parentCids.delete(childCid));
       return parentCids;
-    },
-    filterWithinSameLiveView(nodes, parent) {
-      if (parent.querySelector(PHX_VIEW_SELECTOR)) {
-        return nodes.filter((el) => this.withinSameLiveView(el, parent));
-      } else {
-        return nodes;
-      }
-    },
-    withinSameLiveView(node, parent) {
-      while (node = node.parentNode) {
-        if (node.isSameNode(parent)) {
-          return true;
-        }
-        if (node.getAttribute(PHX_SESSION) !== null) {
-          return false;
-        }
-      }
     },
     private(el, key) {
       return el[PHX_PRIVATE] && el[PHX_PRIVATE][key];
@@ -2438,7 +2596,7 @@
       el[PHX_PRIVATE][key] = value;
     },
     updatePrivate(el, key, defaultVal, updateFunc) {
-      let existing = this.private(el, key);
+      const existing = this.private(el, key);
       if (existing === void 0) {
         this.putPrivate(el, key, updateFunc(defaultVal));
       } else {
@@ -2452,9 +2610,11 @@
       PHX_EVENT_CLASSES.forEach((className) => {
         fromEl.classList.contains(className) && toEl.classList.add(className);
       });
-      PHX_PENDING_ATTRS.filter((attr) => fromEl.hasAttribute(attr)).forEach((attr) => {
-        toEl.setAttribute(attr, fromEl.getAttribute(attr));
-      });
+      PHX_PENDING_ATTRS.filter((attr) => fromEl.hasAttribute(attr)).forEach(
+        (attr) => {
+          toEl.setAttribute(attr, fromEl.getAttribute(attr));
+        }
+      );
     },
     copyPrivates(target, source) {
       if (source[PHX_PRIVATE]) {
@@ -2462,14 +2622,14 @@
       }
     },
     putTitle(str) {
-      let titleEl = document.querySelector("title");
+      const titleEl = document.querySelector("title");
       if (titleEl) {
-        let { prefix, suffix, default: defaultTitle } = titleEl.dataset;
-        let isEmpty2 = typeof str !== "string" || str.trim() === "";
+        const { prefix, suffix, default: defaultTitle } = titleEl.dataset;
+        const isEmpty2 = typeof str !== "string" || str.trim() === "";
         if (isEmpty2 && typeof defaultTitle !== "string") {
           return;
         }
-        let inner = isEmpty2 ? defaultTitle : str;
+        const inner = isEmpty2 ? defaultTitle : str;
         document.title = `${prefix || ""}${inner || ""}${suffix || ""}`;
       } else {
         document.title = str;
@@ -2484,7 +2644,7 @@
       if (throttle === "") {
         throttle = defaultThrottle;
       }
-      let value = debounce || throttle;
+      const value = debounce || throttle;
       switch (value) {
         case null:
           return callback();
@@ -2495,20 +2655,28 @@
             }
           });
           if (this.once(el, "debounce-blur")) {
-            el.addEventListener("blur", () => this.triggerCycle(el, "debounce-blur-cycle"));
+            el.addEventListener(
+              "blur",
+              () => this.triggerCycle(el, "debounce-blur-cycle")
+            );
           }
           return;
         default:
-          let timeout = parseInt(value);
-          let trigger = () => throttle ? this.deletePrivate(el, THROTTLED) : callback();
-          let currentCycle = this.incCycle(el, DEBOUNCE_TRIGGER, trigger);
+          const timeout = parseInt(value);
+          const trigger = () => throttle ? this.deletePrivate(el, THROTTLED) : callback();
+          const currentCycle = this.incCycle(el, DEBOUNCE_TRIGGER, trigger);
           if (isNaN(timeout)) {
-            return logError(`invalid throttle/debounce value: ${value}`);
+            return logError(
+              "dom.invalid-debounce",
+              `invalid throttle/debounce value: ${value}`,
+              { el, value },
+              { attribution: "app" }
+            );
           }
           if (throttle) {
             let newKeyDown = false;
             if (event.type === "keydown") {
-              let prevKey = this.private(el, DEBOUNCE_PREV_KEY);
+              const prevKey = this.private(el, DEBOUNCE_PREV_KEY);
               this.putPrivate(el, DEBOUNCE_PREV_KEY, event.key);
               newKeyDown = prevKey !== event.key;
             }
@@ -2530,26 +2698,31 @@
               }
             }, timeout);
           }
-          let form = el.form;
+          const form = el.form;
           if (form && this.once(form, "bind-debounce")) {
             form.addEventListener("submit", () => {
               Array.from(new FormData(form).entries(), ([name]) => {
-                let input = form.querySelector(`[name="${name}"]`);
-                this.incCycle(input, DEBOUNCE_TRIGGER);
-                this.deletePrivate(input, THROTTLED);
+                const namedItem = form.elements.namedItem(name);
+                const input = namedItem instanceof RadioNodeList ? namedItem[0] : namedItem;
+                if (input) {
+                  this.incCycle(input, DEBOUNCE_TRIGGER);
+                  this.deletePrivate(input, THROTTLED);
+                }
               });
             });
           }
           if (this.once(el, "bind-debounce")) {
             el.addEventListener("blur", () => {
               clearTimeout(this.private(el, THROTTLED));
-              this.triggerCycle(el, DEBOUNCE_TRIGGER);
+              if (asyncFilter()) {
+                this.triggerCycle(el, DEBOUNCE_TRIGGER);
+              }
             });
           }
       }
     },
     triggerCycle(el, key, currentCycle) {
-      let [cycle, trigger] = this.private(el, key);
+      const [cycle, trigger] = this.private(el, key);
       if (!currentCycle) {
         currentCycle = cycle;
       }
@@ -2587,10 +2760,15 @@
       if (el.isConnected) {
         el.setAttribute("data-phx-hook", "");
       } else {
-        console.error(`
+        logError(
+          "hook.non-connected-element",
+          `
         hook attached to non-connected DOM element
         ensure you are calling createHook within your connectedCallback. ${el.outerHTML}
-      `);
+      `,
+          { el },
+          { attribution: "app" }
+        );
       }
       this.putPrivate(el, "custom-el-hook", hook);
     },
@@ -2618,22 +2796,43 @@
     firstPhxChild(el) {
       return this.isPhxChild(el) ? el : this.all(el, `[${PHX_PARENT_ID}]`)[0];
     },
+    isPortalTemplate(el) {
+      return el.tagName === "TEMPLATE" && el.hasAttribute(PHX_PORTAL);
+    },
+    closestViewEl(el) {
+      const portalOrViewEl = el.closest(
+        `[${PHX_TELEPORTED_REF}],${PHX_VIEW_SELECTOR}`
+      );
+      if (!portalOrViewEl) {
+        return null;
+      }
+      if (portalOrViewEl.hasAttribute(PHX_TELEPORTED_REF)) {
+        return this.byId(portalOrViewEl.getAttribute(PHX_TELEPORTED_REF));
+      } else if (portalOrViewEl.hasAttribute(PHX_SESSION)) {
+        return portalOrViewEl;
+      }
+      return null;
+    },
     dispatchEvent(target, name, opts = {}) {
       let defaultBubble = true;
-      let isUploadTarget = target.nodeName === "INPUT" && target.type === "file";
+      const isUploadTarget = target.nodeName === "INPUT" && target.type === "file";
       if (isUploadTarget && name === "click") {
         defaultBubble = false;
       }
-      let bubbles = opts.bubbles === void 0 ? defaultBubble : !!opts.bubbles;
-      let eventOpts = { bubbles, cancelable: true, detail: opts.detail || {} };
-      let event = name === "click" ? new MouseEvent("click", eventOpts) : new CustomEvent(name, eventOpts);
-      target.dispatchEvent(event);
+      const bubbles = opts.bubbles === void 0 ? defaultBubble : !!opts.bubbles;
+      const eventOpts = {
+        bubbles,
+        cancelable: true,
+        detail: opts.detail || {}
+      };
+      const event = name === "click" ? new MouseEvent("click", eventOpts) : new CustomEvent(name, eventOpts);
+      return target.dispatchEvent(event);
     },
     cloneNode(node, html2) {
       if (typeof html2 === "undefined") {
         return node.cloneNode(true);
       } else {
-        let cloned = node.cloneNode(false);
+        const cloned = node.cloneNode(false);
         cloned.innerHTML = html2;
         return cloned;
       }
@@ -2642,25 +2841,29 @@
     // if an element is ignored, we only merge data attributes
     // including removing data attributes that are no longer in the source
     mergeAttrs(target, source, opts = {}) {
-      let exclude = new Set(opts.exclude || []);
-      let isIgnored = opts.isIgnored;
-      let sourceAttrs = source.attributes;
+      var _a2;
+      const exclude = new Set(opts.exclude || []);
+      const isIgnored = opts.isIgnored;
+      const sourceAttrs = source.attributes;
       for (let i = sourceAttrs.length - 1; i >= 0; i--) {
-        let name = sourceAttrs[i].name;
+        const name = sourceAttrs[i].name;
         if (!exclude.has(name)) {
           const sourceValue = source.getAttribute(name);
           if (target.getAttribute(name) !== sourceValue && (!isIgnored || isIgnored && name.startsWith("data-"))) {
             target.setAttribute(name, sourceValue);
           }
         } else {
-          if (name === "value" && target.value === source.value) {
-            target.setAttribute("value", source.getAttribute(name));
+          if (name === "value") {
+            const sourceValue = (_a2 = source.value) != null ? _a2 : source.getAttribute(name);
+            if (target.value === sourceValue) {
+              target.setAttribute("value", source.getAttribute(name));
+            }
           }
         }
       }
-      let targetAttrs = target.attributes;
+      const targetAttrs = target.attributes;
       for (let i = targetAttrs.length - 1; i >= 0; i--) {
-        let name = targetAttrs[i].name;
+        const name = targetAttrs[i].name;
         if (isIgnored) {
           if (name.startsWith("data-") && !source.hasAttribute(name) && !PHX_PENDING_ATTRS.includes(name)) {
             target.removeAttribute(name);
@@ -2683,7 +2886,7 @@
       }
     },
     hasSelectionRange(el) {
-      return el.setSelectionRange && (el.type === "text" || el.type === "textarea");
+      return el.setSelectionRange && ["text", "textarea", "search", "url", "tel", "password"].includes(el.type);
     },
     restoreFocus(focused, selectionStart, selectionEnd) {
       if (focused instanceof HTMLSelectElement) {
@@ -2692,7 +2895,7 @@
       if (!DOM.isTextualInput(focused)) {
         return;
       }
-      let wasFocused = focused.matches(":focus");
+      const wasFocused = focused.matches(":focus");
       if (!wasFocused) {
         focused.focus();
       }
@@ -2700,8 +2903,23 @@
         focused.setSelectionRange(selectionStart, selectionEnd);
       }
     },
-    isFormInput(el) {
-      return /^(?:input|select|textarea)$/i.test(el.tagName) && el.type !== "button";
+    /**
+     * Returns true if the element is an input that can be focused and edited by the user,
+     * so we can skip patching it if it has focus.
+     */
+    isEditableInput(el) {
+      return this.isFormAssociated(el) && !(el instanceof HTMLButtonElement) && !(el instanceof HTMLInputElement && el.type === "button");
+    },
+    isFormAssociated(el) {
+      if (!(el instanceof HTMLElement))
+        return false;
+      if (el.localName) {
+        const customEl = customElements.get(el.localName);
+        if (customEl) {
+          return customEl.formAssociated === true;
+        }
+      }
+      return el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement || el instanceof HTMLButtonElement;
     },
     syncAttrsToProps(el) {
       if (el instanceof HTMLInputElement && CHECKABLE_INPUTS.indexOf(el.type.toLocaleLowerCase()) >= 0) {
@@ -2714,18 +2932,23 @@
     isNowTriggerFormExternal(el, phxTriggerExternal) {
       return el.getAttribute && el.getAttribute(phxTriggerExternal) !== null && document.body.contains(el);
     },
-    cleanChildNodes(container, phxUpdate) {
+    cleanChildNodes(container, phxUpdate, reportError = logError) {
       if (DOM.isPhxUpdate(container, phxUpdate, ["append", "prepend", PHX_STREAM])) {
-        let toRemove = [];
+        const toRemove = [];
         container.childNodes.forEach((childNode) => {
-          if (!childNode.id) {
-            let isEmptyTextNode = childNode.nodeType === Node.TEXT_NODE && childNode.nodeValue.trim() === "";
+          if (!("id" in childNode) || !childNode.id) {
+            const isEmptyTextNode = childNode.nodeType === Node.TEXT_NODE && childNode.nodeValue && childNode.nodeValue.trim() === "";
             if (!isEmptyTextNode && childNode.nodeType !== Node.COMMENT_NODE) {
-              logError(`only HTML element tags with an id are allowed inside containers with phx-update.
+              reportError(
+                "dom.invalid-phx-update-child",
+                `only HTML element tags with an id are allowed inside containers with phx-update.
 
-removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
+removing illegal node: "${("outerHTML" in childNode && childNode.outerHTML || childNode.nodeValue || "").trim()}"
 
-`);
+`,
+                { container, childNode, phxUpdate },
+                { attribution: "app" }
+              );
             }
             toRemove.push(childNode);
           }
@@ -2734,38 +2957,50 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       }
     },
     replaceRootContainer(container, tagName, attrs) {
-      let retainedAttrs = /* @__PURE__ */ new Set(["id", PHX_SESSION, PHX_STATIC, PHX_MAIN, PHX_ROOT_ID]);
+      const retainedAttrs = /* @__PURE__ */ new Set([
+        "id",
+        PHX_SESSION,
+        PHX_STATIC,
+        PHX_MAIN,
+        PHX_ROOT_ID
+      ]);
       if (container.tagName.toLowerCase() === tagName.toLowerCase()) {
         Array.from(container.attributes).filter((attr) => !retainedAttrs.has(attr.name.toLowerCase())).forEach((attr) => container.removeAttribute(attr.name));
         Object.keys(attrs).filter((name) => !retainedAttrs.has(name.toLowerCase())).forEach((attr) => container.setAttribute(attr, attrs[attr]));
         return container;
       } else {
-        let newContainer = document.createElement(tagName);
-        Object.keys(attrs).forEach((attr) => newContainer.setAttribute(attr, attrs[attr]));
-        retainedAttrs.forEach((attr) => newContainer.setAttribute(attr, container.getAttribute(attr)));
+        const newContainer = document.createElement(tagName);
+        Object.keys(attrs).forEach(
+          (attr) => newContainer.setAttribute(attr, attrs[attr])
+        );
+        retainedAttrs.forEach((attr) => {
+          const value = container.getAttribute(attr);
+          if (value !== null) {
+            newContainer.setAttribute(attr, value);
+          }
+        });
         newContainer.innerHTML = container.innerHTML;
         container.replaceWith(newContainer);
         return newContainer;
       }
     },
     getSticky(el, name, defaultVal) {
-      let op = (DOM.private(el, "sticky") || []).find(([existingName]) => name === existingName);
+      const op = (DOM.private(el, "sticky") || []).find(
+        ([existingName]) => name === existingName
+      );
       if (op) {
-        let [_name, _op, stashedResult] = op;
+        const [_name, _op, stashedResult] = op;
         return stashedResult;
       } else {
         return typeof defaultVal === "function" ? defaultVal() : defaultVal;
       }
     },
-    deleteSticky(el, name) {
-      this.updatePrivate(el, "sticky", [], (ops) => {
-        return ops.filter(([existingName, _2]) => existingName !== name);
-      });
-    },
     putSticky(el, name, op) {
-      let stashedResult = op(el);
+      const stashedResult = op(el);
       this.updatePrivate(el, "sticky", [], (ops) => {
-        let existingIndex = ops.findIndex(([existingName]) => name === existingName);
+        const existingIndex = ops.findIndex(
+          ([existingName]) => name === existingName
+        );
         if (existingIndex >= 0) {
           ops[existingIndex] = [name, op, stashedResult];
         } else {
@@ -2775,7 +3010,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       });
     },
     applyStickyOperations(el) {
-      let ops = DOM.private(el, "sticky");
+      const ops = DOM.private(el, "sticky");
       if (!ops) {
         return;
       }
@@ -2783,19 +3018,25 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     },
     isLocked(el) {
       return el.hasAttribute && el.hasAttribute(PHX_REF_LOCK);
+    },
+    attributeIgnored(attribute, ignoredAttributes) {
+      return ignoredAttributes.some(
+        (toIgnore) => attribute.name == toIgnore || toIgnore === "*" || toIgnore.includes("*") && attribute.name.match(toIgnore) != null
+      );
     }
   };
   var dom_default = DOM;
   var UploadEntry = class {
     static isActive(fileEl, file) {
-      let isNew = file._phxRef === void 0;
-      let activeRefs = fileEl.getAttribute(PHX_ACTIVE_ENTRY_REFS).split(",");
-      let isActive = activeRefs.indexOf(LiveUploader.genFileRef(file)) >= 0;
+      const ref = file._phxRef;
+      const isNew = ref === void 0;
+      const activeRefs = fileEl.getAttribute(PHX_ACTIVE_ENTRY_REFS).split(",");
+      const isActive = !isNew && activeRefs.indexOf(ref) >= 0;
       return file.size > 0 && (isNew || isActive);
     }
     static isPreflighted(fileEl, file) {
-      let preflightedRefs = fileEl.getAttribute(PHX_PREFLIGHTED_REFS).split(",");
-      let isPreflighted = preflightedRefs.indexOf(LiveUploader.genFileRef(file)) >= 0;
+      const preflightedRefs = fileEl.getAttribute(PHX_PREFLIGHTED_REFS).split(",");
+      const isPreflighted = preflightedRefs.indexOf(LiveUploader.genFileRef(file)) >= 0;
       return isPreflighted && this.isActive(fileEl, file);
     }
     static isPreflightInProgress(file) {
@@ -2812,8 +3053,11 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       this.meta = null;
       this._isCancelled = false;
       this._isDone = false;
+      this._isErrored = false;
       this._progress = 0;
       this._lastProgressSent = -1;
+      this._onCancel = function() {
+      };
       this._onDone = function() {
       };
       this._onElUpdated = this.onElUpdated.bind(this);
@@ -2847,30 +3091,62 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       this.file._preflightInProgress = false;
       this._isCancelled = true;
       this._isDone = true;
-      this._onDone();
+      try {
+        this._onCancel();
+      } finally {
+        this._onDone();
+      }
     }
     isDone() {
       return this._isDone;
     }
     error(reason = "failed") {
-      this.fileEl.removeEventListener(PHX_LIVE_FILE_UPDATED, this._onElUpdated);
-      this.view.pushFileProgress(this.fileEl, this.ref, { error: reason });
-      if (!this.isAutoUpload()) {
-        LiveUploader.clearFiles(this.fileEl);
-      }
+      this.fail(reason, true);
+    }
+    isErrored() {
+      return this._isErrored;
     }
     isAutoUpload() {
       return this.autoUpload;
     }
+    onCancel(callback) {
+      if (this.isCancelled()) {
+        callback();
+      } else {
+        this._onCancel = callback;
+      }
+    }
     //private
+    // notifyServer is false when the server already recorded the failure,
+    // for example for upload writer errors
+    fail(reason, notifyServer) {
+      if (this._isErrored) {
+        return;
+      }
+      this._isErrored = true;
+      this._isDone = true;
+      this.fileEl.removeEventListener(PHX_LIVE_FILE_UPDATED, this._onElUpdated);
+      try {
+        if (notifyServer) {
+          this.view.pushFileProgress(this.fileEl, this.ref, { error: reason });
+        }
+        if (!this.isAutoUpload()) {
+          LiveUploader.clearFiles(this.fileEl);
+        }
+      } finally {
+        this._onDone();
+      }
+    }
     onDone(callback) {
       this._onDone = () => {
+        this._onDone = function() {
+        };
         this.fileEl.removeEventListener(PHX_LIVE_FILE_UPDATED, this._onElUpdated);
         callback();
       };
     }
     onElUpdated() {
-      let activeRefs = this.fileEl.getAttribute(PHX_ACTIVE_ENTRY_REFS).split(",");
+      const activeRefs = this.fileEl.getAttribute(PHX_ACTIVE_ENTRY_REFS).split(",");
       if (activeRefs.indexOf(this.ref) === -1) {
         LiveUploader.untrackFile(this.fileEl, this.file);
         this.cancel();
@@ -2889,7 +3165,11 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     }
     uploader(uploaders) {
       if (this.meta.uploader) {
-        let callback = uploaders[this.meta.uploader] || logError(`no uploader configured for ${this.meta.uploader}`);
+        const callback = uploaders[this.meta.uploader] || this.view.logError(
+          "upload.missing-uploader",
+          `no uploader configured for ${this.meta.uploader}`,
+          { uploader: this.meta.uploader, uploaders }
+        );
         return { name: this.meta.uploader, callback };
       } else {
         return { name: "channel", callback: channelUploader };
@@ -2898,14 +3178,23 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     zipPostFlight(resp) {
       this.meta = resp.entries[this.ref];
       if (!this.meta) {
-        logError(`no preflight upload response returned with ref ${this.ref}`, { input: this.fileEl, response: resp });
+        this.view.logError(
+          "upload.missing-preflight-response",
+          `no preflight upload response returned with ref ${this.ref}`,
+          {
+            ref: this.ref,
+            input: this.fileEl,
+            response: resp
+          },
+          { attribution: "internal" }
+        );
       }
     }
   };
   var liveUploaderFileRef = 0;
   var LiveUploader = class _LiveUploader {
     static genFileRef(file) {
-      let ref = file._phxRef;
+      const ref = file._phxRef;
       if (ref !== void 0) {
         return ref;
       } else {
@@ -2913,9 +3202,13 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         return file._phxRef;
       }
     }
-    static getEntryDataURL(inputEl, ref, callback) {
-      let file = this.activeFiles(inputEl).find((file2) => this.genFileRef(file2) === ref);
-      callback(URL.createObjectURL(file));
+    static getEntryDataURL(inputEl, ref) {
+      const file = this.activeFiles(inputEl).find(
+        (file2) => this.genFileRef(file2) === ref
+      );
+      if (!file)
+        return null;
+      return URL.createObjectURL(file);
     }
     static hasUploadsInProgress(formEl) {
       let active = 0;
@@ -2926,12 +3219,17 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       });
       return active > 0;
     }
+    static inputsWithUploadErrors(formEl) {
+      return dom_default.findUploadInputs(formEl).filter(
+        (input) => (input.getAttribute(PHX_ERROR_REFS) || "") !== ""
+      );
+    }
     static serializeUploads(inputEl) {
-      let files = this.activeFiles(inputEl);
-      let fileData = {};
+      const files = this.activeFiles(inputEl);
+      const fileData = {};
       files.forEach((file) => {
-        let entry = { path: inputEl.name };
-        let uploadRef = inputEl.getAttribute(PHX_UPLOAD_REF);
+        const entry = { path: inputEl.name };
+        const uploadRef = inputEl.getAttribute(PHX_UPLOAD_REF);
         fileData[uploadRef] = fileData[uploadRef] || [];
         entry.ref = this.genFileRef(file);
         entry.last_modified = file.lastModified;
@@ -2952,13 +3250,29 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       dom_default.putPrivate(inputEl, "files", []);
     }
     static untrackFile(inputEl, file) {
-      dom_default.putPrivate(inputEl, "files", dom_default.private(inputEl, "files").filter((f) => !Object.is(f, file)));
+      dom_default.putPrivate(
+        inputEl,
+        "files",
+        dom_default.private(inputEl, "files").filter((f) => !Object.is(f, file))
+      );
     }
+    /**
+     * @param {HTMLInputElement} inputEl
+     * @param {Array<File|Blob>} files
+     * @param {DataTransfer} [dataTransfer]
+     */
     static trackFiles(inputEl, files, dataTransfer) {
       if (inputEl.getAttribute("multiple") !== null) {
-        let newFiles = files.filter((file) => !this.activeFiles(inputEl).find((f) => Object.is(f, file)));
-        dom_default.updatePrivate(inputEl, "files", [], (existing) => existing.concat(newFiles));
-        inputEl.value = null;
+        const newFiles = files.filter(
+          (file) => !this.activeFiles(inputEl).find((f) => Object.is(f, file))
+        );
+        dom_default.updatePrivate(
+          inputEl,
+          "files",
+          [],
+          (existing) => existing.concat(newFiles)
+        );
+        inputEl.value = "";
       } else {
         if (dataTransfer && dataTransfer.files.length > 0) {
           inputEl.files = dataTransfer.files;
@@ -2967,18 +3281,24 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       }
     }
     static activeFileInputs(formEl) {
-      let fileInputs = dom_default.findUploadInputs(formEl);
-      return Array.from(fileInputs).filter((el) => el.files && this.activeFiles(el).length > 0);
+      return dom_default.findUploadInputs(formEl).filter(
+        (el) => el.files && this.activeFiles(el).length > 0
+      );
     }
     static activeFiles(input) {
-      return (dom_default.private(input, "files") || []).filter((f) => UploadEntry.isActive(input, f));
+      return (dom_default.private(input, "files") || []).filter(
+        (f) => UploadEntry.isActive(input, f)
+      );
     }
     static inputsAwaitingPreflight(formEl) {
-      let fileInputs = dom_default.findUploadInputs(formEl);
-      return Array.from(fileInputs).filter((input) => this.filesAwaitingPreflight(input).length > 0);
+      return dom_default.findUploadInputs(formEl).filter(
+        (input) => this.filesAwaitingPreflight(input).length > 0
+      );
     }
     static filesAwaitingPreflight(input) {
-      return this.activeFiles(input).filter((f) => !UploadEntry.isPreflighted(input, f) && !UploadEntry.isPreflightInProgress(f));
+      return this.activeFiles(input).filter(
+        (f) => !UploadEntry.isPreflighted(input, f) && !UploadEntry.isPreflightInProgress(f)
+      );
     }
     static markPreflightInProgress(entries2) {
       entries2.forEach((entry) => UploadEntry.markPreflightInProgress(entry.file));
@@ -2987,7 +3307,9 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       this.autoUpload = dom_default.isAutoUpload(inputEl);
       this.view = view;
       this.onComplete = onComplete;
-      this._entries = Array.from(_LiveUploader.filesAwaitingPreflight(inputEl) || []).map((file) => new UploadEntry(inputEl, file, view, this.autoUpload));
+      this._entries = Array.from(
+        _LiveUploader.filesAwaitingPreflight(inputEl) || []
+      ).map((file) => new UploadEntry(inputEl, file, view, this.autoUpload));
       _LiveUploader.markPreflightInProgress(this._entries);
       this.numEntriesInProgress = this._entries.length;
     }
@@ -2996,6 +3318,9 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     }
     entries() {
       return this._entries;
+    }
+    cancel() {
+      this._entries.filter((entry) => !entry.isDone()).forEach((entry) => entry.cancel());
     }
     initAdapterUpload(resp, onError, liveSocket2) {
       this._entries = this._entries.map((entry) => {
@@ -3015,29 +3340,34 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         }
         return entry;
       });
-      let groupedEntries = this._entries.reduce((acc, entry) => {
+      const groupedEntries = this._entries.reduce((acc, entry) => {
         if (!entry.meta) {
           return acc;
         }
-        let { name, callback } = entry.uploader(liveSocket2.uploaders);
+        const { name, callback } = entry.uploader(liveSocket2.uploaders);
         acc[name] = acc[name] || { callback, entries: [] };
         acc[name].entries.push(entry);
         return acc;
       }, {});
-      for (let name in groupedEntries) {
-        let { callback, entries: entries2 } = groupedEntries[name];
+      for (const name in groupedEntries) {
+        const { callback, entries: entries2 } = groupedEntries[name];
         callback(entries2, onError, resp, liveSocket2);
       }
     }
   };
   var ARIA = {
     anyOf(instance, classes) {
-      return classes.find((name) => instance instanceof name);
+      return classes.some((name) => instance instanceof name);
     },
-    isFocusable(el, interactiveOnly) {
-      return el instanceof HTMLAnchorElement && el.rel !== "ignore" || el instanceof HTMLAreaElement && el.href !== void 0 || !el.disabled && this.anyOf(el, [HTMLInputElement, HTMLSelectElement, HTMLTextAreaElement, HTMLButtonElement]) || el instanceof HTMLIFrameElement || (el.tabIndex >= 0 && el.getAttribute("aria-hidden") !== "true" || !interactiveOnly && el.getAttribute("tabindex") !== null && el.getAttribute("aria-hidden") !== "true");
+    isFocusable(el, interactiveOnly = false) {
+      return el instanceof HTMLAnchorElement && el.rel !== "ignore" || el instanceof HTMLAreaElement && el.href !== void 0 || !("disabled" in el && el.disabled) && this.anyOf(el, [
+        HTMLInputElement,
+        HTMLSelectElement,
+        HTMLTextAreaElement,
+        HTMLButtonElement
+      ]) || el instanceof HTMLIFrameElement || el instanceof HTMLElement && el.tabIndex >= 0 && el.getAttribute("aria-hidden") !== "true" || !interactiveOnly && el.getAttribute("tabindex") !== null && el.getAttribute("aria-hidden") !== "true";
     },
-    attemptFocus(el, interactiveOnly) {
+    attemptFocus(el, interactiveOnly = false) {
       if (this.isFocusable(el, interactiveOnly)) {
         try {
           el.focus();
@@ -3049,11 +3379,12 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     focusFirstInteractive(el) {
       let child = el.firstElementChild;
       while (child) {
-        if (this.attemptFocus(child, true) || this.focusFirstInteractive(child, true)) {
+        if (this.attemptFocus(child, true) || this.focusFirstInteractive(child)) {
           return true;
         }
         child = child.nextElementSibling;
       }
+      return false;
     },
     focusFirst(el) {
       let child = el.firstElementChild;
@@ -3063,6 +3394,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         }
         child = child.nextElementSibling;
       }
+      return false;
     },
     focusLast(el) {
       let child = el.lastElementChild;
@@ -3072,74 +3404,10 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         }
         child = child.previousElementSibling;
       }
+      return false;
     }
   };
   var aria_default = ARIA;
-  var Hooks = {
-    LiveFileUpload: {
-      activeRefs() {
-        return this.el.getAttribute(PHX_ACTIVE_ENTRY_REFS);
-      },
-      preflightedRefs() {
-        return this.el.getAttribute(PHX_PREFLIGHTED_REFS);
-      },
-      mounted() {
-        this.preflightedWas = this.preflightedRefs();
-      },
-      updated() {
-        let newPreflights = this.preflightedRefs();
-        if (this.preflightedWas !== newPreflights) {
-          this.preflightedWas = newPreflights;
-          if (newPreflights === "") {
-            this.__view().cancelSubmit(this.el.form);
-          }
-        }
-        if (this.activeRefs() === "") {
-          this.el.value = null;
-        }
-        this.el.dispatchEvent(new CustomEvent(PHX_LIVE_FILE_UPDATED));
-      }
-    },
-    LiveImgPreview: {
-      mounted() {
-        this.ref = this.el.getAttribute("data-phx-entry-ref");
-        this.inputEl = document.getElementById(this.el.getAttribute(PHX_UPLOAD_REF));
-        LiveUploader.getEntryDataURL(this.inputEl, this.ref, (url) => {
-          this.url = url;
-          this.el.src = url;
-        });
-      },
-      destroyed() {
-        URL.revokeObjectURL(this.url);
-      }
-    },
-    FocusWrap: {
-      mounted() {
-        this.focusStart = this.el.firstElementChild;
-        this.focusEnd = this.el.lastElementChild;
-        this.focusStart.addEventListener("focus", (e) => {
-          if (!e.relatedTarget || !this.el.contains(e.relatedTarget)) {
-            const nextFocus = e.target.nextElementSibling;
-            aria_default.attemptFocus(nextFocus) || aria_default.focusFirst(nextFocus);
-          } else {
-            aria_default.focusLast(this.el);
-          }
-        });
-        this.focusEnd.addEventListener("focus", (e) => {
-          if (!e.relatedTarget || !this.el.contains(e.relatedTarget)) {
-            const nextFocus = e.target.previousElementSibling;
-            aria_default.attemptFocus(nextFocus) || aria_default.focusLast(nextFocus);
-          } else {
-            aria_default.focusFirst(this.el);
-          }
-        });
-        this.el.addEventListener("phx:show-end", () => this.el.focus());
-        if (window.getComputedStyle(this.el).display !== "none") {
-          aria_default.focusFirst(this.el);
-        }
-      }
-    }
-  };
   var findScrollContainer = (el) => {
     if (["HTML", "BODY"].indexOf(el.nodeName.toUpperCase()) >= 0)
       return null;
@@ -3169,74 +3437,97 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     }
   };
   var isAtViewportTop = (el, scrollContainer) => {
-    let rect = el.getBoundingClientRect();
-    return Math.ceil(rect.top) >= top(scrollContainer) && Math.ceil(rect.left) >= 0 && Math.floor(rect.top) <= bottom(scrollContainer);
+    const rect = el.getBoundingClientRect();
+    return Math.ceil(rect.top) >= top(scrollContainer) && Math.floor(rect.top) <= bottom(scrollContainer);
   };
   var isAtViewportBottom = (el, scrollContainer) => {
-    let rect = el.getBoundingClientRect();
-    return Math.ceil(rect.bottom) >= top(scrollContainer) && Math.ceil(rect.left) >= 0 && Math.floor(rect.bottom) <= bottom(scrollContainer);
+    const rect = el.getBoundingClientRect();
+    return Math.ceil(rect.bottom) >= top(scrollContainer) && Math.floor(rect.bottom) <= bottom(scrollContainer);
   };
   var isWithinViewport = (el, scrollContainer) => {
-    let rect = el.getBoundingClientRect();
-    return Math.ceil(rect.top) >= top(scrollContainer) && Math.ceil(rect.left) >= 0 && Math.floor(rect.top) <= bottom(scrollContainer);
+    const rect = el.getBoundingClientRect();
+    return Math.ceil(rect.top) >= top(scrollContainer) && Math.floor(rect.top) <= bottom(scrollContainer);
   };
-  Hooks.InfiniteScroll = {
+  var InfiniteScroll = {
     mounted() {
       this.scrollContainer = findScrollContainer(this.el);
       let scrollBefore = scrollTop(this.scrollContainer);
       let topOverran = false;
-      let throttleInterval = 500;
+      const throttleInterval = 500;
       let pendingOp = null;
-      let onTopOverrun = this.throttle(throttleInterval, (topEvent, firstChild) => {
-        pendingOp = () => true;
-        this.liveSocket.execJSHookPush(this.el, topEvent, { id: firstChild.id, _overran: true }, () => {
-          pendingOp = null;
-        });
-      });
-      let onFirstChildAtTop = this.throttle(throttleInterval, (topEvent, firstChild) => {
-        pendingOp = () => firstChild.scrollIntoView({ block: "start" });
-        this.liveSocket.execJSHookPush(this.el, topEvent, { id: firstChild.id }, () => {
-          pendingOp = null;
-          window.requestAnimationFrame(() => {
-            if (!isWithinViewport(firstChild, this.scrollContainer)) {
-              firstChild.scrollIntoView({ block: "start" });
+      const onTopOverrun = this.throttle(
+        throttleInterval,
+        (topEvent, firstChild) => {
+          pendingOp = () => true;
+          this.liveSocket.js().push(this.el, topEvent, {
+            value: { id: firstChild.id, _overran: true },
+            callback: () => {
+              pendingOp = null;
             }
           });
-        });
-      });
-      let onLastChildAtBottom = this.throttle(throttleInterval, (bottomEvent, lastChild) => {
-        pendingOp = () => lastChild.scrollIntoView({ block: "end" });
-        this.liveSocket.execJSHookPush(this.el, bottomEvent, { id: lastChild.id }, () => {
-          pendingOp = null;
-          window.requestAnimationFrame(() => {
-            if (!isWithinViewport(lastChild, this.scrollContainer)) {
-              lastChild.scrollIntoView({ block: "end" });
+        }
+      );
+      const onFirstChildAtTop = this.throttle(
+        throttleInterval,
+        (topEvent, firstChild) => {
+          pendingOp = () => firstChild.scrollIntoView({ block: "start" });
+          this.liveSocket.js().push(this.el, topEvent, {
+            value: { id: firstChild.id },
+            callback: () => {
+              pendingOp = null;
+              window.requestAnimationFrame(() => {
+                if (!isWithinViewport(firstChild, this.scrollContainer)) {
+                  firstChild.scrollIntoView({ block: "start" });
+                }
+              });
             }
           });
-        });
-      });
+        }
+      );
+      const onLastChildAtBottom = this.throttle(
+        throttleInterval,
+        (bottomEvent, lastChild) => {
+          pendingOp = () => lastChild.scrollIntoView({ block: "end" });
+          this.liveSocket.js().push(this.el, bottomEvent, {
+            value: { id: lastChild.id },
+            callback: () => {
+              pendingOp = null;
+              window.requestAnimationFrame(() => {
+                if (!isWithinViewport(lastChild, this.scrollContainer)) {
+                  lastChild.scrollIntoView({ block: "end" });
+                }
+              });
+            }
+          });
+        }
+      );
+      this.throttles = [onTopOverrun, onFirstChildAtTop, onLastChildAtBottom];
       this.onScroll = (_e2) => {
-        let scrollNow = scrollTop(this.scrollContainer);
+        const scrollNow = scrollTop(this.scrollContainer);
         if (pendingOp) {
           scrollBefore = scrollNow;
           return pendingOp();
         }
-        let rect = this.el.getBoundingClientRect();
-        let topEvent = this.el.getAttribute(this.liveSocket.binding("viewport-top"));
-        let bottomEvent = this.el.getAttribute(this.liveSocket.binding("viewport-bottom"));
-        let lastChild = this.el.lastElementChild;
-        let firstChild = this.el.firstElementChild;
-        let isScrollingUp = scrollNow < scrollBefore;
-        let isScrollingDown = scrollNow > scrollBefore;
+        const rect = this.findOverrunTarget();
+        const topEvent = this.el.getAttribute(
+          this.liveSocket.binding("viewport-top")
+        );
+        const bottomEvent = this.el.getAttribute(
+          this.liveSocket.binding("viewport-bottom")
+        );
+        const lastChild = this.el.lastElementChild;
+        const firstChild = this.el.firstElementChild;
+        const isScrollingUp = scrollNow < scrollBefore;
+        const isScrollingDown = scrollNow > scrollBefore;
         if (isScrollingUp && topEvent && !topOverran && rect.top >= 0) {
           topOverran = true;
           onTopOverrun(topEvent, firstChild);
         } else if (isScrollingDown && topOverran && rect.top <= 0) {
           topOverran = false;
         }
-        if (topEvent && isScrollingUp && isAtViewportTop(firstChild, this.scrollContainer)) {
+        if (topEvent && isScrollingUp && firstChild && isAtViewportTop(firstChild, this.scrollContainer)) {
           onFirstChildAtTop(topEvent, firstChild);
-        } else if (bottomEvent && isScrollingDown && isAtViewportBottom(lastChild, this.scrollContainer)) {
+        } else if (bottomEvent && isScrollingDown && lastChild && isAtViewportBottom(lastChild, this.scrollContainer)) {
           onLastChildAtBottom(bottomEvent, lastChild);
         }
         scrollBefore = scrollNow;
@@ -3247,7 +3538,16 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         window.addEventListener("scroll", this.onScroll);
       }
     },
+    updated() {
+      if (this.scrollContainer && !this.scrollContainer.isConnected) {
+        this.destroyed();
+        this.mounted();
+      }
+    },
     destroyed() {
+      var _a2;
+      (_a2 = this.throttles) == null ? void 0 : _a2.forEach((throttled) => throttled.cancel());
+      this.throttles = null;
       if (this.scrollContainer) {
         this.scrollContainer.removeEventListener("scroll", this.onScroll);
       } else {
@@ -3256,18 +3556,18 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     },
     throttle(interval, callback) {
       let lastCallAt = 0;
-      let timer;
-      return (...args) => {
-        let now = Date.now();
-        let remainingTime = interval - (now - lastCallAt);
+      let timer = null;
+      const throttled = (...args) => {
+        const now = Date.now();
+        const remainingTime = interval - (now - lastCallAt);
         if (remainingTime <= 0 || remainingTime > interval) {
-          if (timer) {
+          if (timer !== null) {
             clearTimeout(timer);
             timer = null;
           }
           lastCallAt = now;
           callback(...args);
-        } else if (!timer) {
+        } else if (timer === null) {
           timer = setTimeout(() => {
             lastCallAt = Date.now();
             timer = null;
@@ -3275,19 +3575,148 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
           }, remainingTime);
         }
       };
+      throttled.cancel = () => {
+        if (timer !== null) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      };
+      return throttled;
+    },
+    findOverrunTarget() {
+      let rect;
+      const overrunTarget = this.el.getAttribute(
+        this.liveSocket.binding(PHX_VIEWPORT_OVERRUN_TARGET)
+      );
+      if (overrunTarget) {
+        const overrunEl = document.getElementById(overrunTarget);
+        if (overrunEl) {
+          rect = overrunEl.getBoundingClientRect();
+        } else {
+          throw new Error("did not find element with id " + overrunTarget);
+        }
+      } else {
+        rect = this.el.getBoundingClientRect();
+      }
+      return rect;
     }
   };
+  var LiveFileUpload = {
+    activeRefs() {
+      return this.el.getAttribute(PHX_ACTIVE_ENTRY_REFS);
+    },
+    preflightedRefs() {
+      return this.el.getAttribute(PHX_PREFLIGHTED_REFS);
+    },
+    errorRefs() {
+      return this.el.getAttribute(PHX_ERROR_REFS) || "";
+    },
+    hasSelectedFiles() {
+      var _a2;
+      return (((_a2 = this.el.files) == null ? void 0 : _a2.length) || 0) > 0 || LiveUploader.activeFiles(this.el).length > 0 || this.activeRefs() !== "" || this.errorRefs() !== "";
+    },
+    maybeRemoveRequired() {
+      if (this.hasSelectedFiles()) {
+        this.el.removeAttribute("required");
+      }
+    },
+    mounted() {
+      this.js().ignoreAttributes(this.el, ["value"]);
+      this.preflightedWas = this.preflightedRefs();
+      this.errorRefsWas = this.errorRefs();
+      this.el.addEventListener("input", () => this.maybeRemoveRequired());
+      this.maybeRemoveRequired();
+    },
+    updated() {
+      const newPreflights = this.preflightedRefs();
+      const newErrorRefs = this.errorRefs();
+      if (this.errorRefsWas !== newErrorRefs) {
+        this.errorRefsWas = newErrorRefs;
+        if (newErrorRefs !== "") {
+          this.__view().cancelSubmit(this.el.form, {
+            reason: "entry-errors",
+            inputs: [this.el]
+          });
+        }
+      }
+      if (this.preflightedWas !== newPreflights) {
+        this.preflightedWas = newPreflights;
+        if (newPreflights === "") {
+          this.__view().cancelSubmit(this.el.form, {
+            reason: "entries-removed",
+            inputs: [this.el]
+          });
+        }
+      }
+      if (this.activeRefs() === "") {
+        this.el.value = "";
+      }
+      this.maybeRemoveRequired();
+      this.el.dispatchEvent(new CustomEvent(PHX_LIVE_FILE_UPDATED));
+    }
+  };
+  var LiveImgPreview = {
+    mounted() {
+      this.ref = this.el.getAttribute("data-phx-entry-ref");
+      this.inputEl = document.getElementById(
+        this.el.getAttribute(PHX_UPLOAD_REF)
+      );
+      this.url = LiveUploader.getEntryDataURL(this.inputEl, this.ref);
+      this.el.src = this.url;
+    },
+    destroyed() {
+      URL.revokeObjectURL(this.url);
+    }
+  };
+  var Hooks = {
+    LiveFileUpload,
+    LiveImgPreview,
+    FocusWrap: {
+      mounted() {
+        this.focusStart = this.el.firstElementChild;
+        this.focusEnd = this.el.lastElementChild;
+        this.focusStart.addEventListener("focus", (e) => {
+          if (!e.relatedTarget || !this.el.contains(e.relatedTarget)) {
+            const nextFocus = e.target.nextElementSibling;
+            aria_default.attemptFocus(nextFocus) || aria_default.focusFirst(nextFocus);
+          } else {
+            aria_default.focusLast(this.el);
+          }
+        });
+        this.focusEnd.addEventListener("focus", (e) => {
+          if (!e.relatedTarget || !this.el.contains(e.relatedTarget)) {
+            const nextFocus = e.target.previousElementSibling;
+            aria_default.attemptFocus(nextFocus) || aria_default.focusLast(nextFocus);
+          } else {
+            aria_default.focusFirst(this.el);
+          }
+        });
+        if (!this.el.contains(document.activeElement)) {
+          this.el.addEventListener("phx:show-end", () => this.el.focus());
+          if (window.getComputedStyle(this.el).display !== "none") {
+            aria_default.focusFirst(this.el);
+          }
+        }
+      }
+    },
+    InfiniteScroll
+  };
   var hooks_default = Hooks;
-  var ElementRef = class {
+  var ElementRef = class _ElementRef {
     static onUnlock(el, callback) {
-      if (!dom_default.isLocked(el) && !el.closest(`[${PHX_REF_LOCK}]`)) {
+      const closestLock = el.closest(`[${PHX_REF_LOCK}]`);
+      if (!closestLock) {
         return callback();
       }
-      const closestLock = el.closest(`[${PHX_REF_LOCK}]`);
-      const ref = closestLock.closest(`[${PHX_REF_LOCK}]`).getAttribute(PHX_REF_LOCK);
-      closestLock.addEventListener(`phx:undo-lock:${ref}`, () => {
-        callback();
-      }, { once: true });
+      const ref = closestLock.getAttribute(PHX_REF_LOCK);
+      const event = `phx:undo-lock:${ref}`;
+      const onUnlock = (e) => {
+        if (e.target !== closestLock)
+          return;
+        closestLock.removeEventListener(event, onUnlock);
+        _ElementRef.onUnlock(el, callback);
+      };
+      closestLock.addEventListener(event, onUnlock);
     }
     constructor(el) {
       this.el = el;
@@ -3331,7 +3760,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     }
     // private
     isWithin(ref) {
-      return !(this.loadingRef !== null && this.loadingRef > ref && (this.lockRef !== null && this.lockRef > ref));
+      return !(this.loadingRef !== null && this.loadingRef > ref && this.lockRef !== null && this.lockRef > ref);
     }
     // Check for cloned PHX_REF_LOCK element that has been morphed behind
     // the scenes while this element was locked in the DOM.
@@ -3343,14 +3772,20 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       if (!this.isLockUndoneBy(ref)) {
         return;
       }
-      let clonedTree = dom_default.private(this.el, PHX_REF_LOCK);
+      const clonedTree = dom_default.private(this.el, PHX_REF_LOCK);
       if (clonedTree) {
         eachCloneCallback(clonedTree);
         dom_default.deletePrivate(this.el, PHX_REF_LOCK);
       }
       this.el.removeAttribute(PHX_REF_LOCK);
-      let opts = { detail: { ref, event: phxEvent }, bubbles: true, cancelable: false };
-      this.el.dispatchEvent(new CustomEvent(`phx:undo-lock:${this.lockRef}`, opts));
+      const opts = {
+        detail: { ref, event: phxEvent },
+        bubbles: true,
+        cancelable: false
+      };
+      this.el.dispatchEvent(
+        new CustomEvent(`phx:undo-lock:${this.lockRef}`, opts)
+      );
     }
     undoLoading(ref, phxEvent) {
       if (!this.isLoadingUndoneBy(ref)) {
@@ -3361,23 +3796,29 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       }
       if (this.canUndoLoading(ref)) {
         this.el.removeAttribute(PHX_REF_LOADING);
-        let disabledVal = this.el.getAttribute(PHX_DISABLED);
-        let readOnlyVal = this.el.getAttribute(PHX_READONLY);
-        if (readOnlyVal !== null) {
+        const disabledVal = this.el.getAttribute(PHX_DISABLED);
+        const readOnlyVal = this.el.getAttribute(PHX_READONLY);
+        if (readOnlyVal !== null && "readOnly" in this.el) {
           this.el.readOnly = readOnlyVal === "true" ? true : false;
           this.el.removeAttribute(PHX_READONLY);
         }
-        if (disabledVal !== null) {
+        if (disabledVal !== null && "disabled" in this.el) {
           this.el.disabled = disabledVal === "true" ? true : false;
           this.el.removeAttribute(PHX_DISABLED);
         }
-        let disableRestore = this.el.getAttribute(PHX_DISABLE_WITH_RESTORE);
+        const disableRestore = this.el.getAttribute(PHX_DISABLE_WITH_RESTORE);
         if (disableRestore !== null) {
-          this.el.innerText = disableRestore;
+          this.el.textContent = disableRestore;
           this.el.removeAttribute(PHX_DISABLE_WITH_RESTORE);
         }
-        let opts = { detail: { ref, event: phxEvent }, bubbles: true, cancelable: false };
-        this.el.dispatchEvent(new CustomEvent(`phx:undo-loading:${this.loadingRef}`, opts));
+        const opts = {
+          detail: { ref, event: phxEvent },
+          bubbles: true,
+          cancelable: false
+        };
+        this.el.dispatchEvent(
+          new CustomEvent(`phx:undo-loading:${this.loadingRef}`, opts)
+        );
       }
       PHX_EVENT_CLASSES.forEach((name) => {
         if (name !== "phx-submit-loading" || this.canUndoLoading(ref)) {
@@ -3388,6 +3829,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     isLoadingUndoneBy(ref) {
       return this.loadingRef === null ? false : this.loadingRef <= ref;
     }
+    /** @internal */
     isLockUndoneBy(ref) {
       return this.lockRef === null ? false : this.lockRef <= ref;
     }
@@ -3401,15 +3843,20 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
   };
   var DOMPostMorphRestorer = class {
     constructor(containerBefore, containerAfter, updateType) {
-      let idsBefore = /* @__PURE__ */ new Set();
-      let idsAfter = new Set([...containerAfter.children].map((child) => child.id));
-      let elementsToModify = [];
+      const idsBefore = /* @__PURE__ */ new Set();
+      const idsAfter = new Set(
+        [...containerAfter.children].map((child) => child.id)
+      );
+      const elementsToModify = [];
       Array.from(containerBefore.children).forEach((child) => {
         if (child.id) {
           idsBefore.add(child.id);
           if (idsAfter.has(child.id)) {
-            let previousElementId = child.previousElementSibling && child.previousElementSibling.id;
-            elementsToModify.push({ elementId: child.id, previousElementId });
+            const previousElementId = child.previousElementSibling && child.previousElementSibling.id;
+            elementsToModify.push({
+              elementId: child.id,
+              previousElementId
+            });
           }
         }
       });
@@ -3425,20 +3872,29 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     //   3) New elements are going to be put in the right place by morphdom during append.
     //      For prepend, we move them to the first position in the container
     perform() {
-      let container = dom_default.byId(this.containerId);
+      const container = dom_default.byId(this.containerId);
+      if (!container) {
+        return;
+      }
       this.elementsToModify.forEach((elementToModify) => {
         if (elementToModify.previousElementId) {
-          maybe(document.getElementById(elementToModify.previousElementId), (previousElem) => {
-            maybe(document.getElementById(elementToModify.elementId), (elem) => {
-              let isInRightPlace = elem.previousElementSibling && elem.previousElementSibling.id == previousElem.id;
-              if (!isInRightPlace) {
-                previousElem.insertAdjacentElement("afterend", elem);
-              }
-            });
-          });
+          maybe(
+            document.getElementById(elementToModify.previousElementId),
+            (previousElem) => {
+              maybe(
+                document.getElementById(elementToModify.elementId),
+                (elem) => {
+                  const isInRightPlace = elem.previousElementSibling && elem.previousElementSibling.id == previousElem.id;
+                  if (!isInRightPlace) {
+                    previousElem.insertAdjacentElement("afterend", elem);
+                  }
+                }
+              );
+            }
+          );
         } else {
           maybe(document.getElementById(elementToModify.elementId), (elem) => {
-            let isInRightPlace = elem.previousElementSibling == null;
+            const isInRightPlace = elem.previousElementSibling == null;
             if (!isInRightPlace) {
               container.insertAdjacentElement("afterbegin", elem);
             }
@@ -3447,7 +3903,10 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       });
       if (this.updateType == "prepend") {
         this.elementIdsToAdd.reverse().forEach((elemId) => {
-          maybe(document.getElementById(elemId), (elem) => container.insertAdjacentElement("afterbegin", elem));
+          maybe(
+            document.getElementById(elemId),
+            (elem) => container.insertAdjacentElement("afterbegin", elem)
+          );
         });
       }
     }
@@ -3572,7 +4031,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       }
     }
   }
-  var specialElHandlers = {
+  var specialElHandlers_default = {
     OPTION: function(fromEl, toEl) {
       var parentNode = fromEl.parentNode;
       if (parentNode) {
@@ -3657,7 +4116,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     }
   };
   var ELEMENT_NODE = 1;
-  var DOCUMENT_FRAGMENT_NODE$1 = 11;
+  var DOCUMENT_FRAGMENT_NODE2 = 11;
   var TEXT_NODE = 3;
   var COMMENT_NODE = 8;
   function noop() {
@@ -3673,14 +4132,22 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         options = {};
       }
       if (typeof toNode === "string") {
-        if (fromNode.nodeName === "#document" || fromNode.nodeName === "HTML" || fromNode.nodeName === "BODY") {
+        if (fromNode.nodeName === "#document" || fromNode.nodeName === "HTML") {
           var toNodeHtml = toNode;
           toNode = doc.createElement("html");
           toNode.innerHTML = toNodeHtml;
+        } else if (fromNode.nodeName === "BODY") {
+          var toNodeBody = toNode;
+          toNode = doc.createElement("html");
+          toNode.innerHTML = toNodeBody;
+          var bodyElement = toNode.querySelector("body");
+          if (bodyElement) {
+            toNode = bodyElement;
+          }
         } else {
           toNode = toElement(toNode);
         }
-      } else if (toNode.nodeType === DOCUMENT_FRAGMENT_NODE$1) {
+      } else if (toNode.nodeType === DOCUMENT_FRAGMENT_NODE2) {
         toNode = toNode.firstElementChild;
       }
       var getNodeKey = options.getNodeKey || defaultGetNodeKey;
@@ -3696,6 +4163,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         return parent.appendChild(child);
       };
       var childrenOnly = options.childrenOnly === true;
+      var keyedRoot = options.keyedRoot === true;
       var fromNodesLookup = /* @__PURE__ */ Object.create(null);
       var keyedRemovalList = [];
       function addKeyedRemoval(key) {
@@ -3729,7 +4197,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         walkDiscardedChildNodes(node, skipKeyedNodes);
       }
       function indexTree(node) {
-        if (node.nodeType === ELEMENT_NODE || node.nodeType === DOCUMENT_FRAGMENT_NODE$1) {
+        if (node.nodeType === ELEMENT_NODE || node.nodeType === DOCUMENT_FRAGMENT_NODE2) {
           var curChild = node.firstChild;
           while (curChild) {
             var key = getNodeKey(curChild);
@@ -3787,7 +4255,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
           var beforeUpdateResult = onBeforeElUpdated(fromEl, toEl);
           if (beforeUpdateResult === false) {
             return;
-          } else if (beforeUpdateResult instanceof HTMLElement) {
+          } else if (beforeUpdateResult instanceof Element) {
             fromEl = beforeUpdateResult;
             indexTree(fromEl);
           }
@@ -3800,7 +4268,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         if (fromEl.nodeName !== "TEXTAREA") {
           morphChildren(fromEl, toEl);
         } else {
-          specialElHandlers.TEXTAREA(fromEl, toEl);
+          specialElHandlers_default.TEXTAREA(fromEl, toEl);
         }
       }
       function morphChildren(fromEl, toEl) {
@@ -3905,9 +4373,34 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
             curFromNodeChild = fromNextSibling;
           }
         cleanupFromEl(fromEl, curFromNodeChild, curFromNodeKey);
-        var specialElHandler = specialElHandlers[fromEl.nodeName];
+        var specialElHandler = specialElHandlers_default[fromEl.nodeName];
         if (specialElHandler) {
           specialElHandler(fromEl, toEl);
+        }
+      }
+      function cleanupKeyedNodes() {
+        for (var i = 0, len = keyedRemovalList.length; i < len; i++) {
+          var elToRemove = fromNodesLookup[keyedRemovalList[i]];
+          if (elToRemove) {
+            removeNode(elToRemove, elToRemove.parentNode, false);
+          }
+        }
+      }
+      if (keyedRoot && !childrenOnly) {
+        var fromNodeKey = getNodeKey(fromNode);
+        var toNodeKey = getNodeKey(toNode);
+        if ((fromNodeKey || toNodeKey) && fromNodeKey !== toNodeKey) {
+          if (toNode.actualize) {
+            toNode = toNode.actualize(fromNode.ownerDocument || doc);
+          }
+          onNodeDiscarded(fromNode);
+          if (fromNode.parentNode) {
+            fromNode.parentNode.replaceChild(toNode, fromNode);
+          }
+          handleNodeAdded(toNode);
+          walkDiscardedChildNodes(fromNode, false);
+          cleanupKeyedNodes();
+          return toNode;
         }
       }
       var morphedNode = fromNode;
@@ -3941,14 +4434,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
           return;
         }
         morphEl(morphedNode, toNode, childrenOnly);
-        if (keyedRemovalList) {
-          for (var i = 0, len = keyedRemovalList.length; i < len; i++) {
-            var elToRemove = fromNodesLookup[keyedRemovalList[i]];
-            if (elToRemove) {
-              removeNode(elToRemove, elToRemove.parentNode, false);
-            }
-          }
-        }
+        cleanupKeyedNodes();
       }
       if (!childrenOnly && morphedNode !== fromNode && fromNode.parentNode) {
         if (morphedNode.actualize) {
@@ -3960,96 +4446,109 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     };
   }
   var morphdom = morphdomFactory(morphAttrs);
-  var morphdom_esm_default = morphdom;
+  var index_default = morphdom;
   var DOMPatch = class {
-    constructor(view, container, id, html2, streams, targetCID, opts = {}) {
+    constructor(view, container, html2, streams, targetCID, opts = {}) {
+      var _a2;
       this.view = view;
       this.liveSocket = view.liveSocket;
       this.container = container;
-      this.id = id;
       this.rootID = view.root.id;
       this.html = html2;
       this.streams = streams;
       this.streamInserts = {};
       this.streamComponentRestore = {};
       this.targetCID = targetCID;
-      this.cidPatch = isCid(this.targetCID);
       this.pendingRemoves = [];
       this.phxRemove = this.liveSocket.binding("remove");
-      this.targetContainer = this.isCIDPatch() ? this.targetCIDContainer(html2) : container;
-      this.callbacks = {
-        beforeadded: [],
-        beforeupdated: [],
-        beforephxChildAdded: [],
-        afteradded: [],
-        afterupdated: [],
-        afterdiscarded: [],
-        afterphxChildAdded: [],
-        aftertransitionsDiscarded: []
-      };
-      this.withChildren = opts.withChildren || opts.undoRef || false;
-      this.undoRef = opts.undoRef;
+      this.targetContainer = targetCID ? dom_default.getComponent(this.view.id, targetCID) : container;
+      this.beforeUpdatedCallbacks = [];
+      this.afterAddedCallbacks = [];
+      this.afterUpdatedCallbacks = [];
+      this.afterPhxChildAddedCallbacks = [];
+      this.afterDiscardedCallbacks = [];
+      this.afterTransitionsDiscardedCallbacks = [];
+      this.withChildren = opts.withChildren || opts.undoRef !== void 0 || false;
+      this.undoRef = (_a2 = opts.undoRef) != null ? _a2 : null;
     }
-    before(kind, callback) {
-      this.callbacks[`before${kind}`].push(callback);
+    beforeUpdated(callback) {
+      this.beforeUpdatedCallbacks.push(callback);
     }
-    after(kind, callback) {
-      this.callbacks[`after${kind}`].push(callback);
+    afterAdded(callback) {
+      this.afterAddedCallbacks.push(callback);
     }
-    trackBefore(kind, ...args) {
-      this.callbacks[`before${kind}`].forEach((callback) => callback(...args));
+    afterUpdated(callback) {
+      this.afterUpdatedCallbacks.push(callback);
     }
-    trackAfter(kind, ...args) {
-      this.callbacks[`after${kind}`].forEach((callback) => callback(...args));
+    afterPhxChildAdded(callback) {
+      this.afterPhxChildAddedCallbacks.push(callback);
+    }
+    afterDiscarded(callback) {
+      this.afterDiscardedCallbacks.push(callback);
+    }
+    afterTransitionsDiscarded(callback) {
+      this.afterTransitionsDiscardedCallbacks.push(callback);
     }
     markPrunableContentForRemoval() {
-      let phxUpdate = this.liveSocket.binding(PHX_UPDATE);
-      dom_default.all(this.container, `[${phxUpdate}=append] > *, [${phxUpdate}=prepend] > *`, (el) => {
-        el.setAttribute(PHX_PRUNE, "");
-      });
+      const phxUpdate = this.liveSocket.binding(PHX_UPDATE);
+      dom_default.all(
+        this.container,
+        `[${phxUpdate}=append] > *, [${phxUpdate}=prepend] > *`,
+        (el) => {
+          el.setAttribute(PHX_PRUNE, "");
+        }
+      );
     }
     perform(isJoinPatch) {
-      let { view, liveSocket: liveSocket2, html: html2, container } = this;
+      const { view, liveSocket: liveSocket2, html: html2, container } = this;
+      const reportError = (code, message, metadata, context) => view.logError(code, message, metadata, context);
       let targetContainer = this.targetContainer;
-      if (this.isCIDPatch() && !targetContainer) {
-        return;
-      }
-      if (this.isCIDPatch()) {
+      if (this.targetCID) {
         const closestLock = targetContainer.closest(`[${PHX_REF_LOCK}]`);
-        if (closestLock) {
+        if (closestLock && !closestLock.isSameNode(targetContainer) && view.ownsElement(closestLock)) {
           const clonedTree = dom_default.private(closestLock, PHX_REF_LOCK);
           if (clonedTree) {
             targetContainer = clonedTree.querySelector(
               `[data-phx-component="${this.targetCID}"]`
             );
+            if (!targetContainer)
+              return;
           }
         }
       }
-      let focused = liveSocket2.getActiveElement();
-      let { selectionStart, selectionEnd } = focused && dom_default.hasSelectionRange(focused) ? focused : {};
-      let phxUpdate = liveSocket2.binding(PHX_UPDATE);
-      let phxViewportTop = liveSocket2.binding(PHX_VIEWPORT_TOP);
-      let phxViewportBottom = liveSocket2.binding(PHX_VIEWPORT_BOTTOM);
-      let phxTriggerExternal = liveSocket2.binding(PHX_TRIGGER_ACTION);
-      let added = [];
-      let updates = [];
-      let appendPrependUpdates = [];
+      const focused = liveSocket2.getActiveElement();
+      const { selectionStart, selectionEnd } = focused && dom_default.hasSelectionRange(focused) ? focused : {};
+      const phxUpdate = liveSocket2.binding(PHX_UPDATE);
+      const phxViewportTop = liveSocket2.binding(PHX_VIEWPORT_TOP);
+      const phxViewportBottom = liveSocket2.binding(PHX_VIEWPORT_BOTTOM);
+      const phxTriggerExternal = liveSocket2.binding(PHX_TRIGGER_ACTION);
+      const phxPatchFocused = liveSocket2.binding(PHX_PATCH_FOCUSED);
+      const added = [];
+      const updates = [];
+      const appendPrependUpdates = [];
+      let portalCallbacks = [];
       let externalFormTriggered = null;
-      function morph(targetContainer2, source, withChildren = this.withChildren) {
-        let morphCallbacks = {
+      const morph = (targetContainer2, source, withChildren = this.withChildren) => {
+        const morphCallbacks = {
           // normally, we are running with childrenOnly, as the patch HTML for a LV
           // does not include the LV attrs (data-phx-session, etc.)
           // when we are patching a live component, we do want to patch the root element as well;
           // another case is the recursive patch of a stream item that was kept on reset (-> onBeforeNodeAdded)
           childrenOnly: targetContainer2.getAttribute(PHX_COMPONENT) === null && !withChildren,
+          keyedRoot: targetContainer2.getAttribute(PHX_COMPONENT) != null,
           getNodeKey: (node) => {
+            if (!(node instanceof Element))
+              return null;
             if (dom_default.isPhxDestroyed(node)) {
               return null;
             }
             if (isJoinPatch) {
               return node.id;
             }
-            return node.id || node.getAttribute && node.getAttribute(PHX_MAGIC_ID);
+            if (dom_default.private(node, "clientsideIdAttribute")) {
+              return node.getAttribute(PHX_MAGIC_ID);
+            }
+            return node.id || node.getAttribute(PHX_MAGIC_ID);
           },
           // skip indexing from children when container is stream
           skipFromChildren: (from) => {
@@ -4057,7 +4556,8 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
           },
           // tell morphdom how to add a child
           addChild: (parent, child) => {
-            let { ref, streamAt } = this.getStreamInsert(child);
+            var _a2;
+            const { ref, streamAt } = this.getStreamInsert(child);
             if (ref === void 0) {
               return parent.appendChild(child);
             }
@@ -4065,32 +4565,45 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
             if (streamAt === 0) {
               parent.insertAdjacentElement("afterbegin", child);
             } else if (streamAt === -1) {
-              let lastChild = parent.lastElementChild;
+              const lastChild = parent.lastElementChild;
               if (lastChild && !lastChild.hasAttribute(PHX_STREAM_REF)) {
-                let nonStreamChild = Array.from(parent.children).find((c) => !c.hasAttribute(PHX_STREAM_REF));
+                const nonStreamChild = parent.querySelector(
+                  `:scope > :not([${PHX_STREAM_REF}])`
+                );
                 parent.insertBefore(child, nonStreamChild);
               } else {
                 parent.appendChild(child);
               }
             } else if (streamAt > 0) {
-              let sibling = Array.from(parent.children)[streamAt];
+              const sibling = (_a2 = parent.children[streamAt]) != null ? _a2 : null;
               parent.insertBefore(child, sibling);
             }
           },
           onBeforeNodeAdded: (el) => {
+            var _a2;
+            if (!(el instanceof Element)) {
+              return el;
+            }
+            if (((_a2 = this.getStreamInsert(el)) == null ? void 0 : _a2.updateOnly) && !this.streamComponentRestore[el.id]) {
+              return false;
+            }
             dom_default.maintainPrivateHooks(el, el, phxViewportTop, phxViewportBottom);
-            this.trackBefore("added", el);
             let morphedEl = el;
             if (this.streamComponentRestore[el.id]) {
               morphedEl = this.streamComponentRestore[el.id];
               delete this.streamComponentRestore[el.id];
-              morph.call(this, morphedEl, el, true);
+              morph(morphedEl, el, true);
             }
             return morphedEl;
           },
           onNodeAdded: (el) => {
-            if (el.getAttribute) {
-              this.maybeReOrderStream(el, true);
+            if (!(el instanceof Element)) {
+              added.push(el);
+              return;
+            }
+            this.maybeReOrderStream(el, true);
+            if (dom_default.isPortalTemplate(el)) {
+              portalCallbacks.push(() => this.teleport(el, morph));
             }
             if (el instanceof HTMLImageElement && el.srcset) {
               el.srcset = el.srcset;
@@ -4101,16 +4614,30 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
               externalFormTriggered = el;
             }
             if (dom_default.isPhxChild(el) && view.ownsElement(el) || dom_default.isPhxSticky(el) && view.ownsElement(el.parentNode)) {
-              this.trackAfter("phxChildAdded", el);
+              this.trackAfterPhxChildAdded(el);
+            }
+            if (el.nodeName === "SCRIPT" && el.hasAttribute(PHX_RUNTIME_HOOK)) {
+              el = this.handleRuntimeHook(el, source);
             }
             added.push(el);
           },
           onNodeDiscarded: (el) => this.onNodeDiscarded(el),
           onBeforeNodeDiscarded: (el) => {
-            if (el.getAttribute && el.getAttribute(PHX_PRUNE) !== null) {
+            var _a2;
+            if (!(el instanceof Element)) {
               return true;
             }
-            if (el.parentElement !== null && el.id && dom_default.isPhxUpdate(el.parentElement, phxUpdate, [PHX_STREAM, "append", "prepend"])) {
+            if (el.getAttribute(PHX_PRUNE) !== null) {
+              return true;
+            }
+            if (el.parentElement !== null && el.id && dom_default.isPhxUpdate(el.parentElement, phxUpdate, [
+              PHX_STREAM,
+              "append",
+              "prepend"
+            ])) {
+              return false;
+            }
+            if (el.getAttribute(PHX_TELEPORTED_REF)) {
               return false;
             }
             if (this.maybePendingRemove(el)) {
@@ -4118,6 +4645,16 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
             }
             if (this.skipCIDSibling(el)) {
               return false;
+            }
+            if (dom_default.isPortalTemplate(el)) {
+              const teleportedEl = document.getElementById(
+                ((_a2 = el.content.firstElementChild) == null ? void 0 : _a2.id) || ""
+              );
+              if (teleportedEl) {
+                teleportedEl.remove();
+                morphCallbacks.onNodeDiscarded(teleportedEl);
+                this.view.dropPortalElementId(teleportedEl.id);
+              }
             }
             return true;
           },
@@ -4129,20 +4666,28 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
             this.maybeReOrderStream(el, false);
           },
           onBeforeElUpdated: (fromEl, toEl) => {
-            if (fromEl.id && fromEl.isSameNode(targetContainer2) && fromEl.id !== toEl.id) {
-              morphCallbacks.onNodeDiscarded(fromEl);
-              fromEl.replaceWith(toEl);
-              return morphCallbacks.onNodeAdded(toEl);
-            }
             dom_default.syncPendingAttrs(fromEl, toEl);
-            dom_default.maintainPrivateHooks(fromEl, toEl, phxViewportTop, phxViewportBottom);
-            dom_default.cleanChildNodes(toEl, phxUpdate);
+            dom_default.maintainPrivateHooks(
+              fromEl,
+              toEl,
+              phxViewportTop,
+              phxViewportBottom
+            );
+            dom_default.cleanChildNodes(toEl, phxUpdate, reportError);
+            const isFocusedFormEl = focused && fromEl.isSameNode(focused) && dom_default.isEditableInput(fromEl);
+            const focusedSelectChanged = isFocusedFormEl && this.isChangedSelect(fromEl, toEl);
             if (this.skipCIDSibling(toEl)) {
+              this.maybeCloneLockedElement(fromEl, isFocusedFormEl);
+              this.copyNestedPrivateLock(fromEl, toEl);
               this.maybeReOrderStream(fromEl);
               return false;
             }
             if (dom_default.isPhxSticky(fromEl)) {
-              [PHX_SESSION, PHX_STATIC, PHX_ROOT_ID].map((attr) => [attr, fromEl.getAttribute(attr), toEl.getAttribute(attr)]).forEach(([attr, fromVal, toVal]) => {
+              [PHX_SESSION, PHX_STATIC, PHX_ROOT_ID].map((attr) => [
+                attr,
+                fromEl.getAttribute(attr),
+                toEl.getAttribute(attr)
+              ]).forEach(([attr, fromVal, toVal]) => {
                 if (toVal && fromVal !== toVal) {
                   fromEl.setAttribute(attr, toVal);
                 }
@@ -4150,38 +4695,20 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
               return false;
             }
             if (dom_default.isIgnored(fromEl, phxUpdate) || fromEl.form && fromEl.form.isSameNode(externalFormTriggered)) {
-              this.trackBefore("updated", fromEl, toEl);
-              dom_default.mergeAttrs(fromEl, toEl, { isIgnored: dom_default.isIgnored(fromEl, phxUpdate) });
+              this.trackBeforeUpdated(fromEl, toEl);
+              dom_default.mergeAttrs(fromEl, toEl, {
+                isIgnored: dom_default.isIgnored(fromEl, phxUpdate)
+              });
               updates.push(fromEl);
               dom_default.applyStickyOperations(fromEl);
               return false;
             }
-            if (fromEl.type === "number" && (fromEl.validity && fromEl.validity.badInput)) {
+            if (fromEl.type === "number" && fromEl.validity && fromEl.validity.badInput) {
               return false;
             }
-            let isFocusedFormEl = focused && fromEl.isSameNode(focused) && dom_default.isFormInput(fromEl);
-            let focusedSelectChanged = isFocusedFormEl && this.isChangedSelect(fromEl, toEl);
-            if (fromEl.hasAttribute(PHX_REF_SRC)) {
-              const ref = new ElementRef(fromEl);
-              if (ref.lockRef && (!this.undoRef || !ref.isLockUndoneBy(this.undoRef))) {
-                if (dom_default.isUploadInput(fromEl)) {
-                  dom_default.mergeAttrs(fromEl, toEl, { isIgnored: true });
-                  this.trackBefore("updated", fromEl, toEl);
-                  updates.push(fromEl);
-                }
-                dom_default.applyStickyOperations(fromEl);
-                let isLocked = fromEl.hasAttribute(PHX_REF_LOCK);
-                let clone22 = isLocked ? dom_default.private(fromEl, PHX_REF_LOCK) || fromEl.cloneNode(true) : null;
-                if (clone22) {
-                  dom_default.putPrivate(fromEl, PHX_REF_LOCK, clone22);
-                  if (!isFocusedFormEl) {
-                    fromEl = clone22;
-                  }
-                }
-              }
-            }
+            fromEl = this.maybeCloneLockedElement(fromEl, isFocusedFormEl);
             if (dom_default.isPhxChild(toEl)) {
-              let prevSession = fromEl.getAttribute(PHX_SESSION);
+              const prevSession = fromEl.getAttribute(PHX_SESSION);
               dom_default.mergeAttrs(fromEl, toEl, { exclude: [PHX_STATIC] });
               if (prevSession !== "") {
                 fromEl.setAttribute(PHX_SESSION, prevSession);
@@ -4190,12 +4717,15 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
               dom_default.applyStickyOperations(fromEl);
               return false;
             }
-            if (this.undoRef && dom_default.private(toEl, PHX_REF_LOCK)) {
-              dom_default.putPrivate(fromEl, PHX_REF_LOCK, dom_default.private(toEl, PHX_REF_LOCK));
-            }
+            this.copyNestedPrivateLock(fromEl, toEl);
             dom_default.copyPrivates(toEl, fromEl);
-            if (isFocusedFormEl && fromEl.type !== "hidden" && !focusedSelectChanged) {
-              this.trackBefore("updated", fromEl, toEl);
+            if (dom_default.isPortalTemplate(toEl)) {
+              portalCallbacks.push(() => this.teleport(toEl, morph));
+              fromEl.content.replaceChildren(toEl.content.cloneNode(true));
+              return false;
+            }
+            if (isFocusedFormEl && fromEl.type !== "hidden" && !focusedSelectChanged && !toEl.hasAttribute(phxPatchFocused)) {
+              this.trackBeforeUpdated(fromEl, toEl);
               dom_default.mergeFocusedInput(fromEl, toEl);
               dom_default.syncAttrsToProps(fromEl);
               updates.push(fromEl);
@@ -4206,31 +4736,36 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
                 fromEl.blur();
               }
               if (dom_default.isPhxUpdate(toEl, phxUpdate, ["append", "prepend"])) {
-                appendPrependUpdates.push(new DOMPostMorphRestorer(fromEl, toEl, toEl.getAttribute(phxUpdate)));
+                appendPrependUpdates.push(
+                  new DOMPostMorphRestorer(
+                    fromEl,
+                    toEl,
+                    toEl.getAttribute(phxUpdate)
+                  )
+                );
               }
               dom_default.syncAttrsToProps(toEl);
               dom_default.applyStickyOperations(toEl);
-              this.trackBefore("updated", fromEl, toEl);
+              this.trackBeforeUpdated(fromEl, toEl);
               return fromEl;
             }
           }
         };
-        morphdom_esm_default(targetContainer2, source, morphCallbacks);
-      }
-      this.trackBefore("added", container);
-      this.trackBefore("updated", container, container);
+        index_default(targetContainer2, source, morphCallbacks);
+      };
+      this.trackBeforeUpdated(container, container);
       liveSocket2.time("morphdom", () => {
         this.streams.forEach(([ref, inserts, deleteIds, reset]) => {
-          inserts.forEach(([key, streamAt, limit]) => {
-            this.streamInserts[key] = { ref, streamAt, limit, reset };
+          inserts.forEach(([key, streamAt, limit, updateOnly]) => {
+            this.streamInserts[key] = { ref, streamAt, limit, reset, updateOnly };
           });
           if (reset !== void 0) {
-            dom_default.all(container, `[${PHX_STREAM_REF}="${ref}"]`, (child) => {
+            dom_default.all(document, `[${PHX_STREAM_REF}="${ref}"]`, (child) => {
               this.removeStreamChildElement(child);
             });
           }
           deleteIds.forEach((id) => {
-            let child = container.querySelector(`[id="${id}"]`);
+            const child = document.getElementById(id);
             if (child) {
               this.removeStreamChildElement(child);
             }
@@ -4243,26 +4778,56 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
             });
           });
         }
-        morph.call(this, targetContainer, html2);
-      });
-      if (liveSocket2.isDebugEnabled()) {
-        detectDuplicateIds();
-        detectInvalidStreamInserts(this.streamInserts);
-        Array.from(document.querySelectorAll("input[name=id]")).forEach((node) => {
-          if (node.form) {
-            console.error('Detected an input with name="id" inside a form! This will cause problems when patching the DOM.\n', node);
+        morph(targetContainer, html2);
+        let teleportCount = 0;
+        while (portalCallbacks.length > 0 && teleportCount < 5) {
+          const copy = portalCallbacks.slice();
+          portalCallbacks = [];
+          copy.forEach((callback) => callback());
+          teleportCount++;
+        }
+        this.view.portalElementIds.forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) {
+            const srcId = el.getAttribute(PHX_TELEPORTED_SRC);
+            if (srcId) {
+              const source = document.getElementById(srcId);
+              if (!source) {
+                el.remove();
+                this.onNodeDiscarded(el);
+                this.view.dropPortalElementId(id);
+              }
+            }
           }
         });
+      });
+      if (liveSocket2.isDebugEnabled()) {
+        detectDuplicateIds(reportError);
+        detectInvalidStreamInserts(this.streamInserts, reportError);
+        Array.from(document.querySelectorAll("input[name=id]")).forEach(
+          (node) => {
+            if (node instanceof HTMLInputElement && node.form) {
+              reportError(
+                "dom.form-input-name-id",
+                'Detected an input with name="id" inside a form! This will cause problems when patching the DOM.\n',
+                { el: node },
+                { attribution: "app" }
+              );
+            }
+          }
+        );
       }
       if (appendPrependUpdates.length > 0) {
         liveSocket2.time("post-morph append/prepend restoration", () => {
           appendPrependUpdates.forEach((update) => update.perform());
         });
       }
-      liveSocket2.silenceEvents(() => dom_default.restoreFocus(focused, selectionStart, selectionEnd));
+      liveSocket2.silenceEvents(
+        () => dom_default.restoreFocus(focused, selectionStart, selectionEnd)
+      );
       dom_default.dispatchEvent(document, "phx:update");
-      added.forEach((el) => this.trackAfter("added", el));
-      updates.forEach((el) => this.trackAfter("updated", el));
+      added.forEach((el) => this.trackAfterAdded(el));
+      updates.forEach((el) => this.trackAfterUpdated(el));
       this.transitionPendingRemoves();
       if (externalFormTriggered) {
         liveSocket2.unload();
@@ -4278,15 +4843,35 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
           input.value = submitter.value;
           submitter.parentElement.insertBefore(input, submitter);
         }
-        Object.getPrototypeOf(externalFormTriggered).submit.call(externalFormTriggered);
+        Object.getPrototypeOf(externalFormTriggered).submit.call(
+          externalFormTriggered
+        );
       }
       return true;
+    }
+    trackBeforeUpdated(fromEl, toEl) {
+      this.beforeUpdatedCallbacks.forEach((cb) => cb(fromEl, toEl));
+    }
+    trackAfterAdded(el) {
+      this.afterAddedCallbacks.forEach((cb) => cb(el));
+    }
+    trackAfterUpdated(el) {
+      this.afterUpdatedCallbacks.forEach((cb) => cb(el));
+    }
+    trackAfterPhxChildAdded(el) {
+      this.afterPhxChildAddedCallbacks.forEach((cb) => cb(el));
+    }
+    trackAfterDiscarded(el) {
+      this.afterDiscardedCallbacks.forEach((cb) => cb(el));
+    }
+    trackAfterTransitionsDiscarded(els) {
+      this.afterTransitionsDiscardedCallbacks.forEach((cb) => cb(els));
     }
     onNodeDiscarded(el) {
       if (dom_default.isPhxChild(el) || dom_default.isPhxSticky(el)) {
         this.liveSocket.destroyViewByEl(el);
       }
-      this.trackAfter("discarded", el);
+      this.trackAfterDiscarded(el);
     }
     maybePendingRemove(node) {
       if (node.getAttribute && node.getAttribute(this.phxRemove) !== null) {
@@ -4311,14 +4896,18 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       }
     }
     getStreamInsert(el) {
-      let insert = el.id ? this.streamInserts[el.id] : {};
+      const insert = el.id ? this.streamInserts[el.id] : {};
       return insert || {};
     }
     setStreamRef(el, ref) {
-      dom_default.putSticky(el, PHX_STREAM_REF, (el2) => el2.setAttribute(PHX_STREAM_REF, ref));
+      dom_default.putSticky(
+        el,
+        PHX_STREAM_REF,
+        (el2) => el2.setAttribute(PHX_STREAM_REF, ref)
+      );
     }
-    maybeReOrderStream(el, isNew) {
-      let { ref, streamAt, reset } = this.getStreamInsert(el);
+    maybeReOrderStream(el, isNew = false) {
+      const { ref, streamAt, reset } = this.getStreamInsert(el);
       if (streamAt === void 0) {
         return;
       }
@@ -4330,44 +4919,70 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         return;
       }
       if (streamAt === 0) {
-        el.parentElement.insertBefore(el, el.parentElement.firstElementChild);
+        this.moveOrInsertBefore(
+          el.parentElement,
+          el,
+          el.parentElement.firstElementChild
+        );
       } else if (streamAt > 0) {
-        let children = Array.from(el.parentElement.children);
-        let oldIndex = children.indexOf(el);
+        const children = Array.from(el.parentElement.children);
+        const oldIndex = children.indexOf(el);
         if (streamAt >= children.length - 1) {
-          el.parentElement.appendChild(el);
+          this.moveOrInsertBefore(el.parentElement, el, null);
         } else {
-          let sibling = children[streamAt];
+          const sibling = children[streamAt];
           if (oldIndex > streamAt) {
-            el.parentElement.insertBefore(el, sibling);
+            this.moveOrInsertBefore(el.parentElement, el, sibling);
           } else {
-            el.parentElement.insertBefore(el, sibling.nextElementSibling);
+            this.moveOrInsertBefore(
+              el.parentElement,
+              el,
+              sibling.nextElementSibling
+            );
           }
         }
       }
       this.maybeLimitStream(el);
     }
+    // Reorder a child within its parent. When supported, use the atomic
+    // moveBefore (https://developer.mozilla.org/en-US/docs/Web/API/Node/moveBefore)
+    // so connected custom elements (and other state-bearing nodes like iframes)
+    // are not disconnected and reconnected by the move. Falls back to
+    // insertBefore otherwise. Passing `ref === null` moves to the end.
+    // See also https://github.com/phoenixframework/phoenix_live_view/issues/4212.
+    moveOrInsertBefore(parent, child, ref) {
+      if (typeof parent.moveBefore === "function") {
+        try {
+          parent.moveBefore(child, ref);
+          return;
+        } catch (e) {
+        }
+      }
+      parent.insertBefore(child, ref);
+    }
     maybeLimitStream(el) {
-      let { limit } = this.getStreamInsert(el);
-      let children = limit !== null && Array.from(el.parentElement.children);
-      if (limit && limit < 0 && children.length > limit * -1) {
-        children.slice(0, children.length + limit).forEach((child) => this.removeStreamChildElement(child));
-      } else if (limit && limit >= 0 && children.length > limit) {
-        children.slice(limit).forEach((child) => this.removeStreamChildElement(child));
+      const { limit } = this.getStreamInsert(el);
+      if (limit !== null) {
+        const children = Array.from(el.parentElement.children);
+        if (limit < 0 && children.length > limit * -1) {
+          children.slice(0, children.length + limit).forEach((child) => this.removeStreamChildElement(child));
+        } else if (limit >= 0 && children.length > limit) {
+          children.slice(limit).forEach((child) => this.removeStreamChildElement(child));
+        }
       }
     }
     transitionPendingRemoves() {
-      let { pendingRemoves, liveSocket: liveSocket2 } = this;
+      const { pendingRemoves, liveSocket: liveSocket2 } = this;
       if (pendingRemoves.length > 0) {
-        liveSocket2.transitionRemoves(pendingRemoves, () => {
+        liveSocket2.transitionRemoves(pendingRemoves, this.view, () => {
           pendingRemoves.forEach((el) => {
-            let child = dom_default.firstPhxChild(el);
+            const child = dom_default.firstPhxChild(el);
             if (child) {
               liveSocket2.destroyViewByEl(child);
             }
             el.remove();
           });
-          this.trackAfter("transitionsDiscarded", pendingRemoves);
+          this.trackAfterTransitionsDiscarded(pendingRemoves);
         });
       }
     }
@@ -4381,25 +4996,83 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       toEl.value = fromEl.value;
       return !fromEl.isEqualNode(toEl);
     }
-    isCIDPatch() {
-      return this.cidPatch;
-    }
     skipCIDSibling(el) {
       return el.nodeType === Node.ELEMENT_NODE && el.hasAttribute(PHX_SKIP);
     }
-    targetCIDContainer(html2) {
-      if (!this.isCIDPatch()) {
+    maybeCloneLockedElement(fromEl, isFocusedFormEl) {
+      if (!fromEl.hasAttribute(PHX_REF_SRC))
+        return fromEl;
+      const ref = new ElementRef(fromEl);
+      if (!fromEl.hasAttribute(PHX_REF_LOCK) || this.undoRef !== null && ref.isLockUndoneBy(this.undoRef)) {
+        return fromEl;
+      }
+      dom_default.applyStickyOperations(fromEl);
+      const clone22 = fromEl.hasAttribute(PHX_REF_LOCK) ? dom_default.private(fromEl, PHX_REF_LOCK) || fromEl.cloneNode(true) : null;
+      if (!clone22)
+        return fromEl;
+      dom_default.putPrivate(fromEl, PHX_REF_LOCK, clone22);
+      return isFocusedFormEl ? fromEl : clone22;
+    }
+    copyNestedPrivateLock(fromEl, toEl) {
+      if (this.undoRef === null || !dom_default.private(toEl, PHX_REF_LOCK))
+        return;
+      dom_default.putPrivate(fromEl, PHX_REF_LOCK, dom_default.private(toEl, PHX_REF_LOCK));
+    }
+    teleport(el, morph) {
+      const targetSelector = el.getAttribute(PHX_PORTAL);
+      const portalContainer = document.querySelector(targetSelector);
+      if (!portalContainer) {
+        throw new Error(
+          "portal target with selector " + targetSelector + " not found"
+        );
+      }
+      const toTeleport = el.content.firstElementChild;
+      if (this.skipCIDSibling(toTeleport)) {
         return;
       }
-      let [first, ...rest] = dom_default.findComponentNodeList(this.container, this.targetCID);
-      if (rest.length === 0 && dom_default.childNodeLength(html2) === 1) {
-        return first;
-      } else {
-        return first && first.parentNode;
+      if (!(toTeleport == null ? void 0 : toTeleport.id)) {
+        throw new Error(
+          "phx-portal template must have a single root element with ID!"
+        );
       }
+      const existing = document.getElementById(toTeleport.id);
+      let portalTarget;
+      if (existing) {
+        if (!portalContainer.contains(existing)) {
+          portalContainer.appendChild(existing);
+        }
+        portalTarget = existing;
+      } else {
+        portalTarget = document.createElementNS(
+          toTeleport.namespaceURI,
+          toTeleport.localName
+        );
+        portalContainer.appendChild(portalTarget);
+      }
+      toTeleport.setAttribute(PHX_TELEPORTED_REF, this.view.id);
+      toTeleport.setAttribute(PHX_TELEPORTED_SRC, el.id);
+      morph(portalTarget, toTeleport.cloneNode(true), true);
+      toTeleport.removeAttribute(PHX_TELEPORTED_REF);
+      toTeleport.removeAttribute(PHX_TELEPORTED_SRC);
+      this.view.pushPortalElementId(toTeleport.id);
     }
-    indexOf(parent, child) {
-      return Array.from(parent.children).indexOf(child);
+    handleRuntimeHook(el, source) {
+      var _a2, _b;
+      const name = el.getAttribute(PHX_RUNTIME_HOOK);
+      let nonce = el.hasAttribute("nonce") ? el.getAttribute("nonce") : null;
+      if (el.hasAttribute("nonce")) {
+        const template = document.createElement("template");
+        template.innerHTML = source;
+        nonce = (_b = (_a2 = template.content.querySelector(`script[${PHX_RUNTIME_HOOK}="${CSS.escape(name)}"]`)) == null ? void 0 : _a2.getAttribute("nonce")) != null ? _b : null;
+      }
+      const script = document.createElement("script");
+      script.textContent = el.textContent;
+      dom_default.mergeAttrs(script, el, { isIgnored: false });
+      if (nonce) {
+        script.nonce = nonce;
+      }
+      el.replaceWith(script);
+      return script;
     }
   };
   var VOID_TAGS = /* @__PURE__ */ new Set([
@@ -4422,10 +5095,10 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
   ]);
   var quoteChars = /* @__PURE__ */ new Set(["'", '"']);
   var modifyRoot = (html2, attrs, clearInnerHTML) => {
-    let i = 0;
-    let insideComment = false;
+    let i;
+    let insideComment;
     let beforeTag, afterTag, tag, tagNameEndsAt, id, newHTML;
-    let lookahead = html2.match(/^(\s*(?:<!--.*?-->\s*)*)<([^\s\/>]+)/);
+    const lookahead = html2.match(/^(\s*(?:<!--.*?-->\s*)*)<([^\s\/>]+)/);
     if (lookahead === null) {
       throw new Error(`malformed html ${html2}`);
     }
@@ -4438,11 +5111,11 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         break;
       }
       if (html2.charAt(i) === "=") {
-        let isId = html2.slice(i - 3, i) === " id";
+        const isId = html2.slice(i - 3, i) === " id";
         i++;
-        let char = html2.charAt(i);
+        const char = html2.charAt(i);
         if (quoteChars.has(char)) {
-          let attrStartsAt = i;
+          const attrStartsAt = i;
           i++;
           for (i; i < html2.length; i++) {
             if (html2.charAt(i) === char) {
@@ -4459,7 +5132,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     let closeAt = html2.length - 1;
     insideComment = false;
     while (closeAt >= beforeTag.length + tag.length) {
-      let char = html2.charAt(closeAt);
+      const char = html2.charAt(closeAt);
       if (insideComment) {
         if (char === "-" && html2.slice(closeAt - 3, closeAt) === "<!-") {
           insideComment = false;
@@ -4477,46 +5150,218 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       }
     }
     afterTag = html2.slice(closeAt + 1, html2.length);
-    let attrsStr = Object.keys(attrs).map((attr) => attrs[attr] === true ? attr : `${attr}="${attrs[attr]}"`).join(" ");
+    const attrsStr = Object.keys(attrs).map((attr) => attrs[attr] === true ? attr : `${attr}="${attrs[attr]}"`).join(" ");
     if (clearInnerHTML) {
-      let idAttrStr = id ? ` id="${id}"` : "";
+      const idAttrStr = id ? ` id="${id}"` : "";
       if (VOID_TAGS.has(tag)) {
         newHTML = `<${tag}${idAttrStr}${attrsStr === "" ? "" : " "}${attrsStr}/>`;
       } else {
         newHTML = `<${tag}${idAttrStr}${attrsStr === "" ? "" : " "}${attrsStr}></${tag}>`;
       }
     } else {
-      let rest = html2.slice(tagNameEndsAt, closeAt + 1);
+      const rest = html2.slice(tagNameEndsAt, closeAt + 1);
       newHTML = `<${tag}${attrsStr === "" ? "" : " "}${attrsStr}${rest}`;
     }
     return [newHTML, beforeTag, afterTag];
   };
+  var RenderingBuffer = class {
+    constructor(_preMerge, _cid) {
+      this.html = "";
+      this.pending = [];
+    }
+    /**
+     * Characters written so far, counting what an open root was split off from.
+     * A buffer that records positions brackets spans with this.
+     *
+     * Summed on read rather than tracked on write: only a buffer that records
+     * positions ever asks, and tracking it charged every render that never does.
+     * Roots nest shallowly, so the walk is short.
+     */
+    get length() {
+      let total = this.html.length;
+      for (let i = 0; i < this.pending.length; i++) {
+        total += this.pending[i].length;
+      }
+      return total;
+    }
+    write(str) {
+      this.html += str;
+    }
+    toString() {
+      return this.html;
+    }
+    /**
+     * Brackets a root element: everything written in between is a single
+     * element, `attrs` are added to its start tag, and `clearInnerHTML`
+     * additionally discards its contents (LiveView skips re-rendering a root
+     * that did not change and reuses what is already in the DOM).
+     *
+     * The default isolates the element so it can rewrite it without touching
+     * what came before. A buffer that records positions overrides both, keeping
+     * it continuous and applying its edits at the end instead; `length` stays
+     * continuous across the pair either way.
+     */
+    beginRoot() {
+      this.pending.push(this.html);
+      this.html = "";
+    }
+    endRoot(attrs, clearInnerHTML) {
+      const [root, before, after] = modifyRoot(this.html, attrs, clearInnerHTML);
+      this.html = this.pending.pop() + before + root + after;
+    }
+    /**
+     * Brackets the dynamic at `statics[index]` of `node`. Called around every
+     * dynamic of every render, so the default has to be cheap; see
+     * {@link ReportingBuffer} for what a buffer can do with it.
+     */
+    enter(_node, _index, _statics) {
+    }
+    exit() {
+    }
+    /**
+     * Brackets one entry of a keyed comprehension. Entries hold dynamics without
+     * being one themselves, so they are opened separately from `enter`.
+     */
+    beginKeyedEntry(_index) {
+    }
+    endKeyedEntry() {
+    }
+  };
+  var ALL_CHANGED = Symbol("all changed");
+  var ReportingBuffer = class extends RenderingBuffer {
+    constructor(preMerge, cid) {
+      super(preMerge, cid);
+      this.frames = [];
+      this.cursors = [];
+      this.diff = this.cursorFor(preMerge, cid);
+    }
+    // Cloning is not optional: the merge adopts diff subtrees into the rendered
+    // tree and then mutates them. The copy is shared by every buffer of the
+    // render that follows, so nothing here may consume it.
+    static preMerge(diff) {
+      return deepClone(diff);
+    }
+    cursorFor(preMerge, cid) {
+      if (!preMerge) {
+        return void 0;
+      } else if (cid === null) {
+        return preMerge;
+      } else {
+        return preMerge[COMPONENTS] && preMerge[COMPONENTS][cid];
+      }
+    }
+    /**
+     * Called around every dynamic in the tree. A change is reported at every
+     * level, so a dynamic containing a changed one is itself reported as
+     * changed; a buffer that wants to attribute a change to the innermost thing
+     * that changed applies that policy itself, walking `frames`.
+     */
+    onEnter(_frame) {
+    }
+    onExit(_frame) {
+    }
+    /** Where in the diff the renderer currently is. */
+    currentDiff() {
+      return this.cursors.length > 0 ? this.cursors[this.cursors.length - 1] : this.diff;
+    }
+    enter(node, index, statics) {
+      const diff = this.diffFor(this.currentDiff(), index);
+      const frame = {
+        node,
+        index,
+        statics,
+        changed: diff !== void 0
+      };
+      this.cursors.push(diff);
+      this.frames.push(frame);
+      this.onEnter(frame);
+    }
+    exit() {
+      this.cursors.pop();
+      this.onExit(this.frames.pop());
+    }
+    beginKeyedEntry(index) {
+      this.cursors.push(this.keyedEntry(this.currentDiff(), index));
+    }
+    endKeyedEntry() {
+      this.cursors.pop();
+    }
+    keyedEntry(diffNode, index) {
+      const keyed = this.diffFor(diffNode, KEYED);
+      if (keyed === ALL_CHANGED || keyed === void 0) {
+        return keyed;
+      }
+      const entry = keyed[index];
+      if (Array.isArray(entry)) {
+        return entry[1];
+      } else if (typeof entry === "number") {
+        return void 0;
+      } else {
+        return entry;
+      }
+    }
+    diffFor(diffNode, key) {
+      if (diffNode === void 0 || diffNode === null) {
+        return void 0;
+      } else if (diffNode === ALL_CHANGED || diffNode[STATIC] !== void 0) {
+        return ALL_CHANGED;
+      } else {
+        return diffNode[key];
+      }
+    }
+  };
   var Rendered = class {
     static extract(diff) {
-      let { [REPLY]: reply, [EVENTS]: events, [TITLE]: title } = diff;
+      const { [REPLY]: reply, [EVENTS]: events, [TITLE]: title } = diff;
       delete diff[REPLY];
       delete diff[EVENTS];
       delete diff[TITLE];
       return { diff, title, reply: reply || null, events: events || [] };
     }
-    constructor(viewId, rendered) {
+    // The buffer class is read afresh on every merge and every render rather
+    // than held, so one installed after this tree mounted still takes effect —
+    // for the parts of the page the next patch renders, and no sooner.
+    constructor(viewId, rendered, bufferClass = () => RenderingBuffer) {
       this.viewId = viewId;
       this.rendered = {};
       this.magicId = 0;
+      this.bufferClass = bufferClass;
+      this.initialMerge = true;
       this.mergeDiff(rendered);
+      this.initialMerge = false;
     }
     parentViewId() {
       return this.viewId;
     }
     toString(onlyCids) {
-      let [str, streams] = this.recursiveToString(this.rendered, this.rendered[COMPONENTS], onlyCids, true, {});
-      return [str, streams];
+      const { buffer: str, streams } = this.recursiveToString(
+        this.rendered,
+        this.rendered[COMPONENTS],
+        onlyCids,
+        true,
+        {},
+        null
+      );
+      return { buffer: str, streams };
     }
-    recursiveToString(rendered, components = rendered[COMPONENTS], onlyCids, changeTracking, rootAttrs) {
+    // cid identifies the subtree being rendered to the buffer: null for the root
+    // tree, a component id otherwise.
+    recursiveToString(rendered, components = rendered[COMPONENTS], onlyCids, changeTracking, rootAttrs, cid) {
       onlyCids = onlyCids ? new Set(onlyCids) : null;
-      let output = { buffer: "", components, onlyCids, streams: /* @__PURE__ */ new Set() };
+      const bufferClass = this.bufferClass();
+      const [mergedBy, preMerge] = this.bufferPreMerge;
+      const buffer = new bufferClass(
+        mergedBy === bufferClass ? preMerge : void 0,
+        cid
+      );
+      const output = {
+        buffer,
+        components,
+        onlyCids,
+        streams: /* @__PURE__ */ new Set()
+      };
       this.toOutputBuffer(rendered, null, output, changeTracking, rootAttrs);
-      return [output.buffer, output.streams];
+      return { buffer: buffer.toString(), streams: output.streams };
     }
     componentCIDs(diff) {
       return Object.keys(diff[COMPONENTS] || {}).map((i) => parseInt(i));
@@ -4536,17 +5381,22 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       }
     }
     mergeDiff(diff) {
-      let newc = diff[COMPONENTS];
-      let cache = {};
+      const bufferClass = this.bufferClass();
+      this.bufferPreMerge = [
+        bufferClass,
+        !this.initialMerge && bufferClass.preMerge ? bufferClass.preMerge(diff) : void 0
+      ];
+      const newc = diff[COMPONENTS];
+      const cache = {};
       delete diff[COMPONENTS];
       this.rendered = this.mutableMerge(this.rendered, diff);
       this.rendered[COMPONENTS] = this.rendered[COMPONENTS] || {};
       if (newc) {
-        let oldc = this.rendered[COMPONENTS];
-        for (let cid in newc) {
+        const oldc = this.rendered[COMPONENTS];
+        for (const cid in newc) {
           newc[cid] = this.cachedFindComponent(cid, newc[cid], oldc, newc, cache);
         }
-        for (let cid in newc) {
+        for (const cid in newc) {
           oldc[cid] = newc[cid];
         }
         diff[COMPONENTS] = newc;
@@ -4583,18 +5433,59 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       }
     }
     doMutableMerge(target, source) {
-      for (let key in source) {
-        let val = source[key];
-        let targetVal = target[key];
-        let isObjVal = isObject(val);
-        if (isObjVal && val[STATIC] === void 0 && isObject(targetVal)) {
-          this.doMutableMerge(targetVal, val);
-        } else {
-          target[key] = val;
+      if (source[KEYED]) {
+        this.mergeKeyed(target, source);
+      } else {
+        for (const key in source) {
+          const val = source[key];
+          const targetVal = target[key];
+          const isObjVal = isObject(val);
+          if (isObjVal && val[STATIC] === void 0 && isObject(targetVal)) {
+            this.doMutableMerge(targetVal, val);
+          } else {
+            target[key] = val;
+          }
         }
       }
       if (target[ROOT]) {
         target.newRender = true;
+      }
+    }
+    clone(diff) {
+      return deepClone(diff);
+    }
+    // keyed comprehensions
+    mergeKeyed(target, source) {
+      const clonedTarget = source[KEYED][KEYED_MOVED] && this.clone(target);
+      Object.entries(source[KEYED]).forEach(([i, entry]) => {
+        if (i === KEYED_COUNT || i === KEYED_MOVED) {
+          return;
+        }
+        if (Array.isArray(entry)) {
+          const [old_idx, diff] = entry;
+          target[KEYED][i] = clonedTarget[KEYED][old_idx];
+          this.doMutableMerge(target[KEYED][i], diff);
+        } else if (typeof entry === "number") {
+          const old_idx = entry;
+          target[KEYED][i] = clonedTarget[KEYED][old_idx];
+        } else if (typeof entry === "object") {
+          if (!target[KEYED][i]) {
+            target[KEYED][i] = {};
+          }
+          this.doMutableMerge(target[KEYED][i], entry);
+        }
+      });
+      if (source[KEYED][KEYED_COUNT] < target[KEYED][KEYED_COUNT]) {
+        for (let i = source[KEYED][KEYED_COUNT]; i < target[KEYED][KEYED_COUNT]; i++) {
+          delete target[KEYED][i];
+        }
+      }
+      target[KEYED][KEYED_COUNT] = source[KEYED][KEYED_COUNT];
+      if (source[STREAM]) {
+        target[STREAM] = source[STREAM];
+      }
+      if (source[TEMPLATES]) {
+        target[TEMPLATES] = source[TEMPLATES];
       }
     }
     // Merges cid trees together, copying statics from source tree.
@@ -4606,28 +5497,56 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     // (effectively forcing the new version to be rendered instead of skipped)
     //
     cloneMerge(target, source, pruneMagicId) {
-      let merged = __spreadValues(__spreadValues({}, target), source);
-      for (let key in merged) {
-        let val = source[key];
-        let targetVal = target[key];
-        if (isObject(val) && val[STATIC] === void 0 && isObject(targetVal)) {
-          merged[key] = this.cloneMerge(targetVal, val, pruneMagicId);
-        } else if (val === void 0 && isObject(targetVal)) {
-          merged[key] = this.cloneMerge(targetVal, {}, pruneMagicId);
+      let merged;
+      if (source[KEYED]) {
+        merged = this.clone(target);
+        this.mergeKeyed(merged, source);
+        if (pruneMagicId) {
+          this.pruneInternalIds(merged);
+        }
+      } else {
+        merged = __spreadValues(__spreadValues({}, target), source);
+        for (const key in merged) {
+          const val = source[key];
+          const targetVal = target[key];
+          if (isObject(val) && val[STATIC] === void 0 && isObject(targetVal)) {
+            merged[key] = this.cloneMerge(targetVal, val, pruneMagicId);
+          } else if (val === void 0 && isObject(targetVal)) {
+            merged[key] = this.cloneMerge(targetVal, {}, pruneMagicId);
+          }
         }
       }
       if (pruneMagicId) {
-        delete merged.magicId;
-        delete merged.newRender;
+        this.deleteInternalIds(merged);
       } else if (target[ROOT]) {
         merged.newRender = true;
       }
       return merged;
     }
+    // A component sharing statics with another cid is cloned from that cid's
+    // tree, which would otherwise carry that cid's magic IDs along. They identify
+    // the node they came from, so a duplicate would be wrong for as long as the
+    // clone lives.
+    pruneInternalIds(rendered) {
+      for (const key in rendered) {
+        if (isObject(rendered[key])) {
+          this.pruneInternalIds(rendered[key]);
+        }
+      }
+      this.deleteInternalIds(rendered);
+    }
+    deleteInternalIds(rendered) {
+      delete rendered.magicId;
+      delete rendered.newRender;
+    }
     componentToString(cid) {
-      let [str, streams] = this.recursiveCIDToString(this.rendered[COMPONENTS], cid, null);
-      let [strippedHTML, _before, _after] = modifyRoot(str, {});
-      return [strippedHTML, streams];
+      const { buffer: str, streams } = this.recursiveCIDToString(
+        this.rendered[COMPONENTS],
+        cid,
+        null
+      );
+      const [strippedHTML, _before, _after] = modifyRoot(str, {});
+      return { buffer: strippedHTML, streams };
     }
     pruneCIDs(cids) {
       cids.forEach((cid) => delete this.rendered[COMPONENTS][cid]);
@@ -4653,28 +5572,31 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     // Converts rendered tree to output buffer.
     //
     // changeTracking controls if we can apply the PHX_SKIP optimization.
-    // It is disabled for comprehensions since we must re-render the entire collection
-    // and no individual element is tracked inside the comprehension.
     toOutputBuffer(rendered, templates, output, changeTracking, rootAttrs = {}) {
-      if (rendered[DYNAMICS]) {
-        return this.comprehensionToBuffer(rendered, templates, output);
+      if (rendered[KEYED]) {
+        return this.comprehensionToBuffer(
+          rendered,
+          templates,
+          output,
+          changeTracking
+        );
+      }
+      if (rendered[TEMPLATES]) {
+        templates = rendered[TEMPLATES];
+        delete rendered[TEMPLATES];
       }
       let { [STATIC]: statics } = rendered;
       statics = this.templateStatic(statics, templates);
-      let isRoot = rendered[ROOT];
-      let prevBuffer = output.buffer;
+      rendered[STATIC] = statics;
+      const isRoot = rendered[ROOT];
       if (isRoot) {
-        output.buffer = "";
+        output.buffer.beginRoot();
       }
       if (changeTracking && isRoot && !rendered.magicId) {
         rendered.newRender = true;
         rendered.magicId = this.nextMagicID();
       }
-      output.buffer += statics[0];
-      for (let i = 1; i < statics.length; i++) {
-        this.dynamicToBuffer(rendered[i - 1], templates, output, changeTracking);
-        output.buffer += statics[i];
-      }
+      this.dynamicsToBuffer(rendered, statics, templates, output, changeTracking);
       if (isRoot) {
         let skip = false;
         let attrs;
@@ -4687,52 +5609,105 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         if (skip) {
           attrs[PHX_SKIP] = true;
         }
-        let [newRoot, commentBefore, commentAfter] = modifyRoot(output.buffer, attrs, skip);
+        output.buffer.endRoot(attrs, skip);
         rendered.newRender = false;
-        output.buffer = prevBuffer + commentBefore + newRoot + commentAfter;
       }
     }
-    comprehensionToBuffer(rendered, templates, output) {
-      let { [DYNAMICS]: dynamics, [STATIC]: statics, [STREAM]: stream } = rendered;
-      let [_ref, _inserts, deleteIds, reset] = stream || [null, {}, [], null];
-      statics = this.templateStatic(statics, templates);
-      let compTemplates = templates || rendered[TEMPLATES];
-      for (let d = 0; d < dynamics.length; d++) {
-        let dynamic = dynamics[d];
-        output.buffer += statics[0];
-        for (let i = 1; i < statics.length; i++) {
-          let changeTracking = false;
-          this.dynamicToBuffer(dynamic[i - 1], compTemplates, output, changeTracking);
-          output.buffer += statics[i];
-        }
+    // Emits `statics` interleaved with the dynamics held on `node`, which is
+    // either a rendered struct or a single entry of a keyed comprehension.
+    //
+    // Every dynamic is opened and closed on the buffer, whether or not the buffer
+    // does anything with it. Skipping that for buffers that do not care was worth
+    // ~4-6% of render on component-heavy trees and nothing on any other shape,
+    // which is under 1% of a patch once the DOM work around it is counted — not
+    // worth a capability flag a buffer can forget to set.
+    dynamicsToBuffer(node, statics, templates, output, changeTracking) {
+      const buffer = output.buffer;
+      for (let i = 0; i < statics.length - 1; i++) {
+        buffer.write(statics[i]);
+        buffer.enter(node, i, statics);
+        this.dynamicToBuffer(node[i], templates, output, changeTracking);
+        buffer.exit();
       }
-      if (stream !== void 0 && (rendered[DYNAMICS].length > 0 || deleteIds.length > 0 || reset)) {
-        delete rendered[STREAM];
-        rendered[DYNAMICS] = [];
-        output.streams.add(stream);
+      buffer.write(statics[statics.length - 1]);
+    }
+    comprehensionToBuffer(rendered, templates, output, changeTracking) {
+      const keyedTemplates = templates || rendered[TEMPLATES];
+      const statics = this.templateStatic(rendered[STATIC], templates);
+      rendered[STATIC] = statics;
+      delete rendered[TEMPLATES];
+      for (let i = 0; i < rendered[KEYED][KEYED_COUNT]; i++) {
+        output.buffer.beginKeyedEntry(i);
+        this.dynamicsToBuffer(
+          rendered[KEYED][i],
+          statics,
+          keyedTemplates,
+          output,
+          changeTracking
+        );
+        output.buffer.endKeyedEntry();
+      }
+      if (rendered[STREAM]) {
+        const stream = rendered[STREAM];
+        const [_ref2, _inserts, deleteIds, reset] = stream;
+        if (rendered[KEYED][KEYED_COUNT] > 0 || deleteIds.length > 0 || reset) {
+          delete rendered[STREAM];
+          rendered[KEYED] = {
+            [KEYED_COUNT]: 0
+          };
+          output.streams.add(stream);
+        }
       }
     }
     dynamicToBuffer(rendered, templates, output, changeTracking) {
       if (typeof rendered === "number") {
-        let [str, streams] = this.recursiveCIDToString(output.components, rendered, output.onlyCids);
-        output.buffer += str;
-        output.streams = /* @__PURE__ */ new Set([...output.streams, ...streams]);
+        const { buffer: str, streams } = this.recursiveCIDToString(
+          output.components,
+          rendered,
+          output.onlyCids
+        );
+        output.buffer.write(str);
+        for (const s of streams) {
+          output.streams.add(s);
+        }
       } else if (isObject(rendered)) {
         this.toOutputBuffer(rendered, templates, output, changeTracking, {});
       } else {
-        output.buffer += rendered;
+        output.buffer.write(rendered);
       }
     }
     recursiveCIDToString(components, cid, onlyCids) {
-      let component = components[cid] || logError(`no component for CID ${cid}`, components);
-      let attrs = { [PHX_COMPONENT]: cid };
-      let skip = onlyCids && !onlyCids.has(cid);
-      component.newRender = !skip;
-      component.magicId = `c${cid}-${this.parentViewId()}`;
-      let changeTracking = !component.reset;
-      let [html2, streams] = this.recursiveToString(component, components, onlyCids, changeTracking, attrs);
-      delete component.reset;
-      return [html2, streams];
+      if (components[cid]) {
+        const component = components[cid];
+        const attrs = { [PHX_COMPONENT]: cid, [PHX_VIEW_REF]: this.viewId };
+        const skip = onlyCids && !onlyCids.has(cid);
+        component.newRender = !skip;
+        component.magicId = `c${cid}-${this.parentViewId()}`;
+        const changeTracking = !component.reset;
+        const { buffer: html2, streams } = this.recursiveToString(
+          component,
+          components,
+          onlyCids,
+          changeTracking,
+          attrs,
+          cid
+        );
+        delete component.reset;
+        return { buffer: html2, streams };
+      } else {
+        logError(
+          "render.missing-component",
+          `no component for CID ${cid}`,
+          {
+            cid,
+            components
+          },
+          { viewId: this.viewId, attribution: "internal" }
+        );
+        throw new Error(
+          "Cannot continue render due to missing component: " + cid
+        );
+      }
     }
   };
   var focusStack = [];
@@ -4740,8 +5715,11 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
   var JS = {
     // private
     exec(e, eventType, phxEvent, view, sourceEl, defaults) {
-      let [defaultKind, defaultArgs] = defaults || [null, { callback: defaults && defaults.callback }];
-      let commands = phxEvent.charAt(0) === "[" ? JSON.parse(phxEvent) : [[defaultKind, defaultArgs]];
+      const [defaultKind, defaultArgs] = defaults || [
+        null,
+        { callback: defaults && defaults.callback }
+      ];
+      const commands = Array.isArray(phxEvent) ? phxEvent : typeof phxEvent === "string" && phxEvent.startsWith("[") ? JSON.parse(phxEvent) : [[defaultKind, defaultArgs]];
       commands.forEach(([kind, args]) => {
         if (kind === defaultKind) {
           args = __spreadValues(__spreadValues({}, defaultArgs), args);
@@ -4765,38 +5743,81 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     // private
     // commands
     exec_exec(e, eventType, phxEvent, view, sourceEl, el, { attr, to }) {
-      let encodedJS = el.getAttribute(attr);
+      const encodedJS = el.getAttribute(attr);
       if (!encodedJS) {
         throw new Error(`expected ${attr} to contain JS command on "${to}"`);
       }
       view.liveSocket.execJS(el, encodedJS, eventType);
     },
-    exec_dispatch(e, eventType, phxEvent, view, sourceEl, el, { event, detail, bubbles }) {
+    exec_dispatch(e, eventType, phxEvent, view, sourceEl, el, { event, detail, bubbles, blocking }) {
       detail = detail || {};
       detail.dispatcher = sourceEl;
+      if (blocking) {
+        const promise = new Promise((resolve, _reject) => {
+          detail.done = resolve;
+        });
+        view.liveSocket.asyncTransition(promise);
+      }
       dom_default.dispatchEvent(el, event, { detail, bubbles });
     },
     exec_push(e, eventType, phxEvent, view, sourceEl, el, args) {
-      let { event, data, target, page_loading, loading, value, dispatcher, callback } = args;
-      let pushOpts = { loading, value, target, page_loading: !!page_loading };
-      let targetSrc = eventType === "change" && dispatcher ? dispatcher : sourceEl;
-      let phxTarget = target || targetSrc.getAttribute(view.binding("target")) || targetSrc;
+      const {
+        event,
+        data,
+        target,
+        page_loading,
+        loading,
+        value,
+        dispatcher,
+        callback
+      } = args;
+      const pushOpts = {
+        loading,
+        value,
+        target,
+        page_loading: !!page_loading,
+        originalEvent: e
+      };
+      const targetSrc = eventType === "change" && dispatcher ? dispatcher : sourceEl;
+      const phxTarget = target || targetSrc.getAttribute(view.binding("target")) || targetSrc;
       const handler = (targetView, targetCtx) => {
         if (!targetView.isConnected()) {
           return;
         }
         if (eventType === "change") {
           let { newCid, _target } = args;
-          _target = _target || (dom_default.isFormInput(sourceEl) ? sourceEl.name : void 0);
+          _target = _target || (dom_default.isFormAssociated(sourceEl) ? sourceEl.name : void 0);
           if (_target) {
             pushOpts._target = _target;
           }
-          targetView.pushInput(sourceEl, targetCtx, newCid, event || phxEvent, pushOpts, callback);
+          targetView.pushInput(
+            sourceEl,
+            targetCtx,
+            newCid,
+            event || phxEvent,
+            pushOpts,
+            callback
+          );
         } else if (eventType === "submit") {
-          let { submitter } = args;
-          targetView.submitForm(sourceEl, targetCtx, event || phxEvent, submitter, pushOpts, callback);
+          const { submitter } = args;
+          targetView.submitForm(
+            sourceEl,
+            targetCtx,
+            event || phxEvent,
+            submitter,
+            pushOpts,
+            callback
+          );
         } else {
-          targetView.pushEvent(eventType, sourceEl, targetCtx, event || phxEvent, data, pushOpts, callback);
+          targetView.pushEvent(
+            eventType,
+            sourceEl,
+            targetCtx,
+            event || phxEvent,
+            data,
+            pushOpts,
+            callback
+          );
         }
       };
       if (args.targetView && args.targetCtx) {
@@ -4806,34 +5827,66 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       }
     },
     exec_navigate(e, eventType, phxEvent, view, sourceEl, el, { href, replace }) {
-      view.liveSocket.historyRedirect(e, href, replace ? "replace" : "push", null, sourceEl);
+      view.liveSocket.historyRedirect(
+        e,
+        href,
+        replace ? "replace" : "push",
+        null,
+        sourceEl
+      );
     },
     exec_patch(e, eventType, phxEvent, view, sourceEl, el, { href, replace }) {
-      view.liveSocket.pushHistoryPatch(e, href, replace ? "replace" : "push", sourceEl);
+      view.liveSocket.pushHistoryPatch(
+        e,
+        href,
+        replace ? "replace" : "push",
+        sourceEl
+      );
     },
     exec_focus(e, eventType, phxEvent, view, sourceEl, el) {
-      aria_default.attemptFocus(el);
-      window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => aria_default.attemptFocus(el));
-      });
+      this.focusWithRetry(() => aria_default.attemptFocus(el));
     },
     exec_focus_first(e, eventType, phxEvent, view, sourceEl, el) {
-      aria_default.focusFirstInteractive(el) || aria_default.focusFirst(el);
-      window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => aria_default.focusFirstInteractive(el) || aria_default.focusFirst(el));
-      });
+      this.focusWithRetry(
+        () => aria_default.focusFirstInteractive(el) || aria_default.focusFirst(el)
+      );
     },
     exec_push_focus(e, eventType, phxEvent, view, sourceEl, el) {
-      focusStack.push(el || sourceEl);
-    },
-    exec_pop_focus(_e2, _eventType, _phxEvent, _view, _sourceEl, _el) {
-      const el = focusStack.pop();
-      if (el) {
-        el.focus();
-        window.requestAnimationFrame(() => {
-          window.requestAnimationFrame(() => el.focus());
-        });
+      if (view.isDestroyed()) {
+        return;
       }
+      focusStack.push({ el: el || sourceEl, view });
+    },
+    exec_pop_focus(_e2, _eventType, _phxEvent, view, _sourceEl, _el) {
+      if (view.isDestroyed()) {
+        return;
+      }
+      const focusEntry = focusStack.pop();
+      if (focusEntry) {
+        const { el } = focusEntry;
+        this.focusWithRetry(() => el.focus());
+      }
+    },
+    focusWithRetry(callback) {
+      callback();
+      const activeElement = document.activeElement;
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          if (document.activeElement === activeElement) {
+            callback();
+          }
+        });
+      });
+    },
+    dropFocus(view) {
+      let dropped = 0;
+      for (let i = focusStack.length - 1; i >= 0; i--) {
+        if (focusStack[i].view === view) {
+          focusStack.splice(i, 1);
+          dropped++;
+        }
+      }
+      return dropped;
     },
     exec_add_class(e, eventType, phxEvent, view, sourceEl, el, { names, transition, time, blocking }) {
       this.addOrRemoveClasses(el, names, [], transition, time, view, blocking);
@@ -4846,6 +5899,9 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     },
     exec_toggle_attr(e, eventType, phxEvent, view, sourceEl, el, { attr: [attr, val1, val2] }) {
       this.toggleAttr(el, attr, val1, val2);
+    },
+    exec_ignore_attrs(e, eventType, phxEvent, view, sourceEl, el, { attrs }) {
+      this.ignoreAttrs(el, attrs);
     },
     exec_transition(e, eventType, phxEvent, view, sourceEl, el, { time, transition, blocking }) {
       this.addOrRemoveClasses(el, [], [], transition, time, view, blocking);
@@ -4865,33 +5921,87 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     exec_remove_attr(e, eventType, phxEvent, view, sourceEl, el, { attr }) {
       this.setOrRemoveAttrs(el, [], [attr]);
     },
+    ignoreAttrs(el, attrs) {
+      dom_default.putPrivate(el, "JS:ignore_attrs", {
+        apply: (fromEl, toEl) => {
+          let fromAttributes = Array.from(fromEl.attributes);
+          let fromAttributeNames = fromAttributes.map((attr) => attr.name);
+          Array.from(toEl.attributes).filter((attr) => {
+            return !fromAttributeNames.includes(attr.name);
+          }).forEach((attr) => {
+            if (dom_default.attributeIgnored(attr, attrs)) {
+              toEl.removeAttribute(attr.name);
+            }
+          });
+          fromAttributes.forEach((attr) => {
+            if (dom_default.attributeIgnored(attr, attrs)) {
+              toEl.setAttribute(attr.name, attr.value);
+            }
+          });
+        }
+      });
+    },
+    onBeforeElUpdated(fromEl, toEl) {
+      const ignoreAttrs = dom_default.private(fromEl, "JS:ignore_attrs");
+      if (ignoreAttrs) {
+        ignoreAttrs.apply(fromEl, toEl);
+      }
+    },
     // utils for commands
     show(eventType, view, el, display, transition, time, blocking) {
       if (!this.isVisible(el)) {
-        this.toggle(eventType, view, el, display, transition, null, time, blocking);
+        this.toggle(
+          eventType,
+          view,
+          el,
+          display,
+          transition,
+          null,
+          time,
+          blocking
+        );
       }
     },
     hide(eventType, view, el, display, transition, time, blocking) {
       if (this.isVisible(el)) {
-        this.toggle(eventType, view, el, display, null, transition, time, blocking);
+        this.toggle(
+          eventType,
+          view,
+          el,
+          display,
+          null,
+          transition,
+          time,
+          blocking
+        );
       }
     },
     toggle(eventType, view, el, display, ins, outs, time, blocking) {
-      time = time || default_transition_time;
-      let [inClasses, inStartClasses, inEndClasses] = ins || [[], [], []];
-      let [outClasses, outStartClasses, outEndClasses] = outs || [[], [], []];
+      time = time == null ? default_transition_time : time;
+      const [inClasses, inStartClasses, inEndClasses] = ins || [[], [], []];
+      const [outClasses, outStartClasses, outEndClasses] = outs || [[], [], []];
       if (inClasses.length > 0 || outClasses.length > 0) {
         if (this.isVisible(el)) {
-          let onStart = () => {
-            this.addOrRemoveClasses(el, outStartClasses, inClasses.concat(inStartClasses).concat(inEndClasses));
+          const onStart = () => {
+            this.addOrRemoveClasses(
+              el,
+              outStartClasses,
+              inClasses.concat(inStartClasses).concat(inEndClasses)
+            );
             window.requestAnimationFrame(() => {
               this.addOrRemoveClasses(el, outClasses, []);
-              window.requestAnimationFrame(() => this.addOrRemoveClasses(el, outEndClasses, outStartClasses));
+              window.requestAnimationFrame(
+                () => this.addOrRemoveClasses(el, outEndClasses, outStartClasses)
+              );
             });
           };
-          let onEnd = () => {
+          const onEnd = () => {
             this.addOrRemoveClasses(el, [], outClasses.concat(outEndClasses));
-            dom_default.putSticky(el, "toggle", (currentEl) => currentEl.style.display = "none");
+            dom_default.putSticky(
+              el,
+              "toggle",
+              (currentEl) => currentEl.style.display = "none"
+            );
             el.dispatchEvent(new Event("phx:hide-end"));
           };
           el.dispatchEvent(new Event("phx:hide-start"));
@@ -4905,18 +6015,26 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
           if (eventType === "remove") {
             return;
           }
-          let onStart = () => {
-            this.addOrRemoveClasses(el, inStartClasses, outClasses.concat(outStartClasses).concat(outEndClasses));
+          const onStart = () => {
+            this.addOrRemoveClasses(
+              el,
+              inStartClasses,
+              outClasses.concat(outStartClasses).concat(outEndClasses)
+            );
             const stickyDisplay = display || this.defaultDisplay(el);
             window.requestAnimationFrame(() => {
               this.addOrRemoveClasses(el, inClasses, []);
               window.requestAnimationFrame(() => {
-                dom_default.putSticky(el, "toggle", (currentEl) => currentEl.style.display = stickyDisplay);
+                dom_default.putSticky(
+                  el,
+                  "toggle",
+                  (currentEl) => currentEl.style.display = stickyDisplay
+                );
                 this.addOrRemoveClasses(el, inEndClasses, inStartClasses);
               });
             });
           };
-          let onEnd = () => {
+          const onEnd = () => {
             this.addOrRemoveClasses(el, [], inClasses.concat(inEndClasses));
             el.dispatchEvent(new Event("phx:show-end"));
           };
@@ -4932,14 +6050,22 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         if (this.isVisible(el)) {
           window.requestAnimationFrame(() => {
             el.dispatchEvent(new Event("phx:hide-start"));
-            dom_default.putSticky(el, "toggle", (currentEl) => currentEl.style.display = "none");
+            dom_default.putSticky(
+              el,
+              "toggle",
+              (currentEl) => currentEl.style.display = "none"
+            );
             el.dispatchEvent(new Event("phx:hide-end"));
           });
         } else {
           window.requestAnimationFrame(() => {
             el.dispatchEvent(new Event("phx:show-start"));
-            let stickyDisplay = display || this.defaultDisplay(el);
-            dom_default.putSticky(el, "toggle", (currentEl) => currentEl.style.display = stickyDisplay);
+            const stickyDisplay = display || this.defaultDisplay(el);
+            dom_default.putSticky(
+              el,
+              "toggle",
+              (currentEl) => currentEl.style.display = stickyDisplay
+            );
             el.dispatchEvent(new Event("phx:show-end"));
           });
         }
@@ -4947,10 +6073,22 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     },
     toggleClasses(el, classes, transition, time, view, blocking) {
       window.requestAnimationFrame(() => {
-        let [prevAdds, prevRemoves] = dom_default.getSticky(el, "classes", [[], []]);
-        let newAdds = classes.filter((name) => prevAdds.indexOf(name) < 0 && !el.classList.contains(name));
-        let newRemoves = classes.filter((name) => prevRemoves.indexOf(name) < 0 && el.classList.contains(name));
-        this.addOrRemoveClasses(el, newAdds, newRemoves, transition, time, view, blocking);
+        const [prevAdds, prevRemoves] = dom_default.getSticky(el, "classes", [[], []]);
+        const newAdds = classes.filter(
+          (name) => prevAdds.indexOf(name) < 0 && !el.classList.contains(name)
+        );
+        const newRemoves = classes.filter(
+          (name) => prevRemoves.indexOf(name) < 0 && el.classList.contains(name)
+        );
+        this.addOrRemoveClasses(
+          el,
+          newAdds,
+          newRemoves,
+          transition,
+          time,
+          view,
+          blocking
+        );
       });
     },
     toggleAttr(el, attr, val1, val2) {
@@ -4969,17 +6107,31 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       }
     },
     addOrRemoveClasses(el, adds, removes, transition, time, view, blocking) {
-      time = time || default_transition_time;
-      let [transitionRun, transitionStart, transitionEnd] = transition || [[], [], []];
+      time = time == null ? default_transition_time : time;
+      const [transitionRun, transitionStart, transitionEnd] = transition || [
+        [],
+        [],
+        []
+      ];
       if (transitionRun.length > 0) {
-        let onStart = () => {
-          this.addOrRemoveClasses(el, transitionStart, [].concat(transitionRun).concat(transitionEnd));
+        const onStart = () => {
+          this.addOrRemoveClasses(
+            el,
+            transitionStart,
+            [].concat(transitionRun).concat(transitionEnd)
+          );
           window.requestAnimationFrame(() => {
             this.addOrRemoveClasses(el, transitionRun, []);
-            window.requestAnimationFrame(() => this.addOrRemoveClasses(el, transitionEnd, transitionStart));
+            window.requestAnimationFrame(
+              () => this.addOrRemoveClasses(el, transitionEnd, transitionStart)
+            );
           });
         };
-        let onDone = () => this.addOrRemoveClasses(el, adds.concat(transitionEnd), removes.concat(transitionRun).concat(transitionStart));
+        const onDone = () => this.addOrRemoveClasses(
+          el,
+          adds.concat(transitionEnd),
+          removes.concat(transitionRun).concat(transitionStart)
+        );
         if (blocking === false) {
           onStart();
           setTimeout(onDone, time);
@@ -4989,11 +6141,15 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         return;
       }
       window.requestAnimationFrame(() => {
-        let [prevAdds, prevRemoves] = dom_default.getSticky(el, "classes", [[], []]);
-        let keepAdds = adds.filter((name) => prevAdds.indexOf(name) < 0 && !el.classList.contains(name));
-        let keepRemoves = removes.filter((name) => prevRemoves.indexOf(name) < 0 && el.classList.contains(name));
-        let newAdds = prevAdds.filter((name) => removes.indexOf(name) < 0).concat(keepAdds);
-        let newRemoves = prevRemoves.filter((name) => adds.indexOf(name) < 0).concat(keepRemoves);
+        const [prevAdds, prevRemoves] = dom_default.getSticky(el, "classes", [[], []]);
+        const keepAdds = adds.filter(
+          (name) => prevAdds.indexOf(name) < 0 && !el.classList.contains(name)
+        );
+        const keepRemoves = removes.filter(
+          (name) => prevRemoves.indexOf(name) < 0 && el.classList.contains(name)
+        );
+        const newAdds = prevAdds.filter((name) => removes.indexOf(name) < 0).concat(keepAdds);
+        const newRemoves = prevRemoves.filter((name) => adds.indexOf(name) < 0).concat(keepRemoves);
         dom_default.putSticky(el, "classes", (currentEl) => {
           currentEl.classList.remove(...newRemoves);
           currentEl.classList.add(...newAdds);
@@ -5002,10 +6158,13 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       });
     },
     setOrRemoveAttrs(el, sets, removes) {
-      let [prevSets, prevRemoves] = dom_default.getSticky(el, "attrs", [[], []]);
-      let alteredAttrs = sets.map(([attr, _val]) => attr).concat(removes);
-      let newSets = prevSets.filter(([attr, _val]) => !alteredAttrs.includes(attr)).concat(sets);
-      let newRemoves = prevRemoves.filter((attr) => !alteredAttrs.includes(attr)).concat(removes);
+      const [prevSets, prevRemoves] = dom_default.getSticky(el, "attrs", [[], []]);
+      const alteredAttrs = sets.map(([attr, _val]) => attr).concat(removes);
+      const newSets = prevSets.filter(([attr, _val]) => !alteredAttrs.includes(attr)).concat(sets);
+      const newRemoves = prevRemoves.filter((attr) => !alteredAttrs.includes(attr)).concat(removes);
+      if (sets.some(([attr, val]) => attr === "id" && el.getAttribute("id") !== val)) {
+        dom_default.putPrivate(el, "clientsideIdAttribute", true);
+      }
       dom_default.putSticky(el, "attrs", (currentEl) => {
         newRemoves.forEach((attr) => currentEl.removeAttribute(attr));
         newSets.forEach(([attr, val]) => currentEl.setAttribute(attr, val));
@@ -5019,11 +6178,11 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       return !this.isVisible(el) || this.hasAllClasses(el, outClasses);
     },
     filterToEls(liveSocket2, sourceEl, { to }) {
-      let defaultQuery = () => {
+      const defaultQuery = () => {
         if (typeof to === "string") {
           return document.querySelectorAll(to);
         } else if (to.closest) {
-          let toEl = sourceEl.closest(to.closest);
+          const toEl = sourceEl.closest(to.closest);
           return toEl ? [toEl] : [];
         } else if (to.inner) {
           return sourceEl.querySelectorAll(to.inner);
@@ -5046,317 +6205,378 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     }
   };
   var js_default = JS;
+  var js_commands_default = (liveSocket2, eventType) => {
+    return {
+      exec(el, encodedJS) {
+        liveSocket2.execJS(el, encodedJS, eventType);
+      },
+      show(el, opts = {}) {
+        const owner = liveSocket2.owner(el);
+        js_default.show(
+          eventType,
+          owner,
+          el,
+          opts.display,
+          js_default.transitionClasses(opts.transition),
+          opts.time,
+          opts.blocking
+        );
+      },
+      hide(el, opts = {}) {
+        const owner = liveSocket2.owner(el);
+        js_default.hide(
+          eventType,
+          owner,
+          el,
+          null,
+          js_default.transitionClasses(opts.transition),
+          opts.time,
+          opts.blocking
+        );
+      },
+      toggle(el, opts = {}) {
+        const owner = liveSocket2.owner(el);
+        const inTransition = js_default.transitionClasses(opts.in);
+        const outTransition = js_default.transitionClasses(opts.out);
+        js_default.toggle(
+          eventType,
+          owner,
+          el,
+          opts.display,
+          inTransition,
+          outTransition,
+          opts.time,
+          opts.blocking
+        );
+      },
+      addClass(el, names, opts = {}) {
+        const classNames = Array.isArray(names) ? names : names.split(" ");
+        const owner = liveSocket2.owner(el);
+        js_default.addOrRemoveClasses(
+          el,
+          classNames,
+          [],
+          js_default.transitionClasses(opts.transition),
+          opts.time,
+          owner,
+          opts.blocking
+        );
+      },
+      removeClass(el, names, opts = {}) {
+        const classNames = Array.isArray(names) ? names : names.split(" ");
+        const owner = liveSocket2.owner(el);
+        js_default.addOrRemoveClasses(
+          el,
+          [],
+          classNames,
+          js_default.transitionClasses(opts.transition),
+          opts.time,
+          owner,
+          opts.blocking
+        );
+      },
+      toggleClass(el, names, opts = {}) {
+        const classNames = Array.isArray(names) ? names : names.split(" ");
+        const owner = liveSocket2.owner(el);
+        js_default.toggleClasses(
+          el,
+          classNames,
+          js_default.transitionClasses(opts.transition),
+          opts.time,
+          owner,
+          opts.blocking
+        );
+      },
+      transition(el, transition, opts = {}) {
+        const owner = liveSocket2.owner(el);
+        js_default.addOrRemoveClasses(
+          el,
+          [],
+          [],
+          js_default.transitionClasses(transition),
+          opts.time,
+          owner,
+          opts.blocking
+        );
+      },
+      setAttribute(el, attr, val) {
+        js_default.setOrRemoveAttrs(el, [[attr, val]], []);
+      },
+      removeAttribute(el, attr) {
+        js_default.setOrRemoveAttrs(el, [], [attr]);
+      },
+      toggleAttribute(el, attr, val1, val2) {
+        js_default.toggleAttr(el, attr, val1, val2);
+      },
+      push(el, type, opts = {}) {
+        liveSocket2.withinOwners(el, (view) => {
+          const _a2 = opts, { value } = _a2, rest = __objRest(_a2, ["value"]);
+          const data = value || {};
+          let e = new CustomEvent("phx:exec", { detail: { sourceElement: el } });
+          js_default.exec(e, eventType, type, view, el, ["push", __spreadValues({ data }, rest)]);
+        });
+      },
+      navigate(href, opts = {}) {
+        ensureSameOrigin(href, "navigate");
+        const customEvent = new CustomEvent("phx:exec");
+        liveSocket2.historyRedirect(
+          customEvent,
+          href,
+          opts.replace ? "replace" : "push",
+          null,
+          null
+        );
+      },
+      patch(href, opts = {}) {
+        ensureSameOrigin(href, "patch");
+        const customEvent = new CustomEvent("phx:exec");
+        liveSocket2.pushHistoryPatch(
+          customEvent,
+          href,
+          opts.replace ? "replace" : "push",
+          null
+        );
+      },
+      ignoreAttributes(el, attrs) {
+        js_default.ignoreAttrs(el, Array.isArray(attrs) ? attrs : [attrs]);
+      }
+    };
+  };
   var HOOK_ID = "hookId";
+  var DEAD_HOOK = "deadHook";
   var viewHookID = 1;
-  var ViewHook = class {
+  var ViewHook = class _ViewHook {
+    get liveSocket() {
+      return this.__liveSocket();
+    }
+    /** @internal */
     static makeID() {
       return viewHookID++;
     }
+    /** @internal */
     static elementID(el) {
       return dom_default.private(el, HOOK_ID);
     }
+    /** @internal */
+    static deadHook(el) {
+      return dom_default.private(el, DEAD_HOOK) === true;
+    }
+    /** @internal */
     constructor(view, el, callbacks) {
       this.el = el;
       this.__attachView(view);
-      this.__callbacks = callbacks;
       this.__listeners = /* @__PURE__ */ new Set();
       this.__isDisconnected = false;
-      dom_default.putPrivate(this.el, HOOK_ID, this.constructor.makeID());
-      for (let key in this.__callbacks) {
-        this[key] = this.__callbacks[key];
+      dom_default.putPrivate(this.el, HOOK_ID, _ViewHook.makeID());
+      if (view && view.isDead) {
+        dom_default.putPrivate(this.el, DEAD_HOOK, true);
+      }
+      if (callbacks) {
+        const protectedProps = /* @__PURE__ */ new Set([
+          "el",
+          "liveSocket",
+          "__view",
+          "__listeners",
+          "__isDisconnected",
+          "constructor",
+          // Standard object properties
+          // Core ViewHook API methods
+          "js",
+          "pushEvent",
+          "pushEventTo",
+          "handleEvent",
+          "removeHandleEvent",
+          "upload",
+          "uploadTo",
+          // Internal lifecycle callers
+          "__mounted",
+          "__updated",
+          "__beforeUpdate",
+          "__destroyed",
+          "__reconnected",
+          "__disconnected",
+          "__cleanup__"
+        ]);
+        for (const key in callbacks) {
+          if (Object.prototype.hasOwnProperty.call(callbacks, key)) {
+            this[key] = callbacks[key];
+            if (protectedProps.has(key)) {
+              console.warn(
+                `Hook object for element #${el.id} overwrites core property '${key}'!`
+              );
+            }
+          }
+        }
+        const lifecycleMethods = [
+          "mounted",
+          "beforeUpdate",
+          "updated",
+          "destroyed",
+          "disconnected",
+          "reconnected"
+        ];
+        lifecycleMethods.forEach((methodName) => {
+          if (callbacks[methodName] && typeof callbacks[methodName] === "function") {
+            this[methodName] = callbacks[methodName];
+          }
+        });
       }
     }
+    /** @internal */
     __attachView(view) {
       if (view) {
         this.__view = () => view;
-        this.liveSocket = view.liveSocket;
+        this.__liveSocket = () => view.liveSocket;
       } else {
         this.__view = () => {
-          throw new Error(`hook not yet attached to a live view: ${this.el.outerHTML}`);
+          throw new Error(
+            `hook not yet attached to a live view: ${this.el.outerHTML}`
+          );
         };
-        this.liveSocket = null;
+        this.__liveSocket = () => {
+          throw new Error(
+            `hook not yet attached to a live view: ${this.el.outerHTML}`
+          );
+        };
       }
     }
+    // Default lifecycle methods
+    mounted() {
+    }
+    beforeUpdate(_toEl) {
+    }
+    updated() {
+    }
+    destroyed() {
+    }
+    disconnected() {
+    }
+    reconnected() {
+    }
+    // Internal lifecycle callers - called by the View
+    /** @internal */
     __mounted() {
-      this.mounted && this.mounted();
+      this.mounted();
     }
+    /** @internal */
     __updated() {
-      this.updated && this.updated();
+      this.updated();
     }
-    __beforeUpdate() {
-      this.beforeUpdate && this.beforeUpdate();
+    /** @internal */
+    __beforeUpdate(toEl) {
+      this.beforeUpdate(toEl);
     }
+    /** @internal */
     __destroyed() {
-      this.destroyed && this.destroyed();
+      this.destroyed();
       dom_default.deletePrivate(this.el, HOOK_ID);
     }
+    /** @internal */
     __reconnected() {
       if (this.__isDisconnected) {
         this.__isDisconnected = false;
-        this.reconnected && this.reconnected();
+        this.reconnected();
       }
     }
+    /** @internal */
     __disconnected() {
-      this.__isDisconnected = true;
-      this.disconnected && this.disconnected();
+      if (!this.__isDisconnected) {
+        this.__isDisconnected = true;
+        this.disconnected();
+      }
     }
-    /**
-     * Binds the hook to JS commands.
-     *
-     * @param {ViewHook} hook - The ViewHook instance to bind.
-     *
-     * @returns {Object} An object with methods to manipulate the DOM and execute JavaScript.
-     */
     js() {
-      let hook = this;
-      return {
-        /**
-         * Executes encoded JavaScript in the context of the hook element.
-         *
-         * @param {string} encodedJS - The encoded JavaScript string to execute.
-         */
-        exec(encodedJS) {
-          hook.__view().liveSocket.execJS(hook.el, encodedJS, "hook");
-        },
-        /**
-         * Shows an element.
-         *
-         * @param {HTMLElement} el - The element to show.
-         * @param {Object} [opts={}] - Optional settings.
-         * @param {string} [opts.display] - The CSS display value to set. Defaults "block".
-         * @param {string} [opts.transition] - The CSS transition classes to set when showing.
-         * @param {number} [opts.time] - The transition duration in milliseconds. Defaults 200.
-         * @param {boolean} [opts.blocking] - The boolean flag to block the UI during the transition.
-         *  Defaults `true`.
-         */
-        show(el, opts = {}) {
-          let owner = hook.__view().liveSocket.owner(el);
-          js_default.show("hook", owner, el, opts.display, opts.transition, opts.time, opts.blocking);
-        },
-        /**
-         * Hides an element.
-         *
-         * @param {HTMLElement} el - The element to hide.
-         * @param {Object} [opts={}] - Optional settings.
-         * @param {string} [opts.transition] - The CSS transition classes to set when hiding.
-         * @param {number} [opts.time] - The transition duration in milliseconds. Defaults 200.
-         * @param {boolean} [opts.blocking] - The boolean flag to block the UI during the transition.
-         *   Defaults `true`.
-         */
-        hide(el, opts = {}) {
-          let owner = hook.__view().liveSocket.owner(el);
-          js_default.hide("hook", owner, el, null, opts.transition, opts.time, opts.blocking);
-        },
-        /**
-         * Toggles the visibility of an element.
-         *
-         * @param {HTMLElement} el - The element to toggle.
-         * @param {Object} [opts={}] - Optional settings.
-         * @param {string} [opts.display] - The CSS display value to set. Defaults "block".
-         * @param {string} [opts.in] - The CSS transition classes for showing.
-         *   Accepts either the string of classes to apply when toggling in, or
-         *   a 3-tuple containing the transition class, the class to apply
-         *   to start the transition, and the ending transition class, such as:
-         *
-         *       ["ease-out duration-300", "opacity-0", "opacity-100"]
-         *
-         * @param {string} [opts.out] - The CSS transition classes for hiding.
-         *   Accepts either string of classes to apply when toggling out, or
-         *   a 3-tuple containing the transition class, the class to apply
-         *   to start the transition, and the ending transition class, such as:
-         *
-         *       ["ease-out duration-300", "opacity-100", "opacity-0"]
-         *
-         * @param {number} [opts.time] - The transition duration in milliseconds.
-         *
-         * @param {boolean} [opts.blocking] - The boolean flag to block the UI during the transition.
-         *   Defaults `true`.
-         */
-        toggle(el, opts = {}) {
-          let owner = hook.__view().liveSocket.owner(el);
-          opts.in = js_default.transitionClasses(opts.in);
-          opts.out = js_default.transitionClasses(opts.out);
-          js_default.toggle("hook", owner, el, opts.display, opts.in, opts.out, opts.time, opts.blocking);
-        },
-        /**
-         * Adds CSS classes to an element.
-         *
-         * @param {HTMLElement} el - The element to add classes to.
-         * @param {string|string[]} names - The class name(s) to add.
-         * @param {Object} [opts={}] - Optional settings.
-         * @param {string} [opts.transition] - The CSS transition property to set.
-         *   Accepts a string of classes to apply when adding classes or
-         *   a 3-tuple containing the transition class, the class to apply
-         *   to start the transition, and the ending transition class, such as:
-         *
-         *       ["ease-out duration-300", "opacity-0", "opacity-100"]
-         *
-         * @param {number} [opts.time] - The transition duration in milliseconds.
-         * @param {boolean} [opts.blocking] - The boolean flag to block the UI during the transition.
-         *   Defaults `true`.
-         */
-        addClass(el, names, opts = {}) {
-          names = Array.isArray(names) ? names : names.split(" ");
-          let owner = hook.__view().liveSocket.owner(el);
-          js_default.addOrRemoveClasses(el, names, [], opts.transition, opts.time, owner, opts.blocking);
-        },
-        /**
-         * Removes CSS classes from an element.
-         *
-         * @param {HTMLElement} el - The element to remove classes from.
-         * @param {string|string[]} names - The class name(s) to remove.
-         * @param {Object} [opts={}] - Optional settings.
-         * @param {string} [opts.transition] - The CSS transition classes to set.
-         *   Accepts a string of classes to apply when removing classes or
-         *   a 3-tuple containing the transition class, the class to apply
-         *   to start the transition, and the ending transition class, such as:
-         *
-         *       ["ease-out duration-300", "opacity-100", "opacity-0"]
-         *
-         * @param {number} [opts.time] - The transition duration in milliseconds.
-         * @param {boolean} [opts.blocking] - The boolean flag to block the UI during the transition.
-         *   Defaults `true`.
-         */
-        removeClass(el, names, opts = {}) {
-          opts.transition = js_default.transitionClasses(opts.transition);
-          names = Array.isArray(names) ? names : names.split(" ");
-          let owner = hook.__view().liveSocket.owner(el);
-          js_default.addOrRemoveClasses(el, [], names, opts.transition, opts.time, owner, opts.blocking);
-        },
-        /**
-         * Toggles CSS classes on an element.
-         *
-         * @param {HTMLElement} el - The element to toggle classes on.
-         * @param {string|string[]} names - The class name(s) to toggle.
-         * @param {Object} [opts={}] - Optional settings.
-         * @param {string} [opts.transition] - The CSS transition classes to set.
-         *   Accepts a string of classes to apply when toggling classes or
-         *   a 3-tuple containing the transition class, the class to apply
-         *   to start the transition, and the ending transition class, such as:
-         *
-         *       ["ease-out duration-300", "opacity-100", "opacity-0"]
-         *
-         * @param {number} [opts.time] - The transition duration in milliseconds.
-         * @param {boolean} [opts.blocking] - The boolean flag to block the UI during the transition.
-         *   Defaults `true`.
-         */
-        toggleClass(el, names, opts = {}) {
-          opts.transition = js_default.transitionClasses(opts.transition);
-          names = Array.isArray(names) ? names : names.split(" ");
-          let owner = hook.__view().liveSocket.owner(el);
-          js_default.toggleClasses(el, names, opts.transition, opts.time, owner, opts.blocking);
-        },
-        /**
-         * Applies a CSS transition to an element.
-         *
-         * @param {HTMLElement} el - The element to apply the transition to.
-         * @param {string|string[]} transition - The transition class(es) to apply.
-         *   Accepts a string of classes to apply when transitioning or
-         *   a 3-tuple containing the transition class, the class to apply
-         *   to start the transition, and the ending transition class, such as:
-         *
-         *       ["ease-out duration-300", "opacity-100", "opacity-0"]
-         *
-         * @param {Object} [opts={}] - Optional settings.
-         * @param {number} [opts.time] - The transition duration in milliseconds.
-         * @param {boolean} [opts.blocking] - The boolean flag to block the UI during the transition.
-         *   Defaults `true`.
-         */
-        transition(el, transition, opts = {}) {
-          let owner = hook.__view().liveSocket.owner(el);
-          js_default.addOrRemoveClasses(el, [], [], js_default.transitionClasses(transition), opts.time, owner, opts.blocking);
-        },
-        /**
-         * Sets an attribute on an element.
-         *
-         * @param {HTMLElement} el - The element to set the attribute on.
-         * @param {string} attr - The attribute name to set.
-         * @param {string} val - The value to set for the attribute.
-         */
-        setAttribute(el, attr, val) {
-          js_default.setOrRemoveAttrs(el, [[attr, val]], []);
-        },
-        /**
-         * Removes an attribute from an element.
-         *
-         * @param {HTMLElement} el - The element to remove the attribute from.
-         * @param {string} attr - The attribute name to remove.
-         */
-        removeAttribute(el, attr) {
-          js_default.setOrRemoveAttrs(el, [], [attr]);
-        },
-        /**
-         * Toggles an attribute on an element between two values.
-         *
-         * @param {HTMLElement} el - The element to toggle the attribute on.
-         * @param {string} attr - The attribute name to toggle.
-         * @param {string} val1 - The first value to toggle between.
-         * @param {string} val2 - The second value to toggle between.
-         */
-        toggleAttribute(el, attr, val1, val2) {
-          js_default.toggleAttr(el, attr, val1, val2);
+      return __spreadProps(__spreadValues({}, js_commands_default(this.__view().liveSocket, "hook")), {
+        exec: (encodedJS) => {
+          this.__view().liveSocket.execJS(this.el, encodedJS, "hook");
         }
-      };
-    }
-    pushEvent(event, payload = {}, onReply) {
-      if (onReply === void 0) {
-        return new Promise((resolve, reject) => {
-          try {
-            const ref = this.__view().pushHookEvent(this.el, null, event, payload, (reply, _ref) => resolve(reply));
-            if (ref === false) {
-              reject(new Error("unable to push hook event. LiveView not connected"));
-            }
-          } catch (error) {
-            reject(error);
-          }
-        });
-      }
-      return this.__view().pushHookEvent(this.el, null, event, payload, onReply);
-    }
-    pushEventTo(phxTarget, event, payload = {}, onReply) {
-      if (onReply === void 0) {
-        return new Promise((resolve, reject) => {
-          try {
-            this.__view().withinTargets(phxTarget, (view, targetCtx) => {
-              const ref = view.pushHookEvent(this.el, targetCtx, event, payload, (reply, _ref) => resolve(reply));
-              if (ref === false) {
-                reject(new Error("unable to push hook event. LiveView not connected"));
-              }
-            });
-          } catch (error) {
-            reject(error);
-          }
-        });
-      }
-      return this.__view().withinTargets(phxTarget, (view, targetCtx) => {
-        return view.pushHookEvent(this.el, targetCtx, event, payload, onReply);
       });
     }
+    pushEvent(event, payload, onReply) {
+      const promise = this.__view().pushHookEvent(
+        this.el,
+        null,
+        event,
+        payload || {}
+      );
+      if (onReply === void 0) {
+        return promise.then(({ reply }) => reply);
+      }
+      promise.then(
+        ({ reply, ref }) => onReply(reply, ref),
+        () => {
+        }
+      );
+    }
+    pushEventTo(selectorOrTarget, event, payload, onReply) {
+      if (onReply === void 0) {
+        const targetPair = [];
+        this.__view().withinTargets(
+          selectorOrTarget,
+          (view, targetCtx) => {
+            targetPair.push({ view, targetCtx });
+          }
+        );
+        const promises = targetPair.map(({ view, targetCtx }) => {
+          return view.pushHookEvent(
+            this.el,
+            targetCtx,
+            event,
+            payload || {}
+          );
+        });
+        return Promise.allSettled(promises);
+      }
+      this.__view().withinTargets(
+        selectorOrTarget,
+        (view, targetCtx) => {
+          view.pushHookEvent(this.el, targetCtx, event, payload || {}).then(
+            ({ reply, ref }) => onReply(reply, ref),
+            () => {
+            }
+          );
+        }
+      );
+    }
     handleEvent(event, callback) {
-      let callbackRef = (customEvent, bypass) => bypass ? event : callback(customEvent.detail);
-      window.addEventListener(`phx:${event}`, callbackRef);
+      const callbackRef = {
+        event,
+        callback: (customEvent) => callback(customEvent.detail)
+      };
+      window.addEventListener(
+        `phx:${event}`,
+        callbackRef.callback
+      );
       this.__listeners.add(callbackRef);
       return callbackRef;
     }
-    removeHandleEvent(callbackRef) {
-      let event = callbackRef(null, true);
-      window.removeEventListener(`phx:${event}`, callbackRef);
-      this.__listeners.delete(callbackRef);
+    removeHandleEvent(ref) {
+      window.removeEventListener(
+        `phx:${ref.event}`,
+        ref.callback
+      );
+      this.__listeners.delete(ref);
     }
     upload(name, files) {
       return this.__view().dispatchUploads(null, name, files);
     }
-    uploadTo(phxTarget, name, files) {
-      return this.__view().withinTargets(phxTarget, (view, targetCtx) => {
-        view.dispatchUploads(targetCtx, name, files);
-      });
+    uploadTo(selectorOrTarget, name, files) {
+      return this.__view().withinTargets(
+        selectorOrTarget,
+        (view, targetCtx) => {
+          view.dispatchUploads(targetCtx, name, files);
+        }
+      );
     }
+    /** @internal */
     __cleanup__() {
-      this.__listeners.forEach((callbackRef) => this.removeHandleEvent(callbackRef));
+      this.__listeners.forEach(
+        (callbackRef) => this.removeHandleEvent(callbackRef)
+      );
     }
   };
   var prependFormDataKey = (key, prefix) => {
-    let isArray = key.endsWith("[]");
+    const isArray = key.endsWith("[]");
     let baseKey = isArray ? key.slice(0, -2) : key;
     baseKey = baseKey.replace(/([^\[\]]+)(\]?$)/, `${prefix}$1$2`);
     if (isArray) {
@@ -5364,77 +6584,38 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     }
     return baseKey;
   };
-  var serializeForm = (form, opts, onlyNames = []) => {
-    const { submitter } = opts;
-    let injectedElement;
-    if (submitter && submitter.name) {
-      const input = document.createElement("input");
-      input.type = "hidden";
-      const formId = submitter.getAttribute("form");
-      if (formId) {
-        input.setAttribute("form", formId);
-      }
-      input.name = submitter.name;
-      input.value = submitter.value;
-      submitter.parentElement.insertBefore(input, submitter);
-      injectedElement = input;
-    }
-    const formData = new FormData(form);
-    const toRemove = [];
-    formData.forEach((val, key, _index) => {
-      if (val instanceof File) {
-        toRemove.push(key);
-      }
-    });
-    toRemove.forEach((key) => formData.delete(key));
-    const params = new URLSearchParams();
-    const { inputsUnused, onlyHiddenInputs } = Array.from(form.elements).reduce((acc, input) => {
-      const { inputsUnused: inputsUnused2, onlyHiddenInputs: onlyHiddenInputs2 } = acc;
-      const key = input.name;
-      if (!key) {
-        return acc;
-      }
-      if (inputsUnused2[key] === void 0) {
-        inputsUnused2[key] = true;
-      }
-      if (onlyHiddenInputs2[key] === void 0) {
-        onlyHiddenInputs2[key] = true;
-      }
-      const isUsed = dom_default.private(input, PHX_HAS_FOCUSED) || dom_default.private(input, PHX_HAS_SUBMITTED);
-      const isHidden = input.type === "hidden";
-      inputsUnused2[key] = inputsUnused2[key] && !isUsed;
-      onlyHiddenInputs2[key] = onlyHiddenInputs2[key] && isHidden;
-      return acc;
-    }, { inputsUnused: {}, onlyHiddenInputs: {} });
-    for (let [key, val] of formData.entries()) {
-      if (onlyNames.length === 0 || onlyNames.indexOf(key) >= 0) {
-        let isUnused = inputsUnused[key];
-        let hidden = onlyHiddenInputs[key];
-        if (isUnused && !(submitter && submitter.name == key) && !hidden) {
-          params.append(prependFormDataKey(key, "_unused_"), "");
-        }
-        params.append(key, val);
-      }
-    }
-    if (submitter && injectedElement) {
-      submitter.parentElement.removeChild(injectedElement);
-    }
-    return params.toString();
-  };
   var View = class _View {
     static closestView(el) {
-      let liveViewEl = el.closest(PHX_VIEW_SELECTOR);
+      const liveViewEl = el.closest(PHX_VIEW_SELECTOR);
       return liveViewEl ? dom_default.private(liveViewEl, "view") : null;
     }
-    constructor(el, liveSocket2, parentView, flash, liveReferer) {
+    constructor(el, liveSocket2, parentView, flash = null, liveReferer = null) {
+      this.rendered = null;
       this.isDead = false;
       this.liveSocket = liveSocket2;
       this.flash = flash;
       this.parent = parentView;
       this.root = parentView ? parentView.root : this;
       this.el = el;
+      const boundView = dom_default.private(this.el, "view");
+      if (boundView !== void 0 && boundView.isDead !== true) {
+        this.logError(
+          "view.duplicate-binding",
+          `The DOM element for this view has already been bound to a view.
+
+        An element can only ever be associated with a single view!
+        Please ensure that you are not trying to initialize multiple LiveSockets on the same page.
+        This could happen if you're accidentally trying to render your root layout more than once.
+        Ensure that the template set on the LiveView is different than the root layout.
+      `,
+          { view: boundView },
+          { attribution: "app" }
+        );
+        throw new Error("Cannot bind multiple views to the same DOM element.");
+      }
       dom_default.putPrivate(this.el, "view", this);
       this.id = this.el.id;
+      this.el.setAttribute(PHX_ROOT_ID, this.root.id);
       this.ref = 0;
       this.lastAckRef = null;
       this.childJoins = 0;
@@ -5442,6 +6623,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       this.disconnectedTimer = null;
       this.pendingDiffs = [];
       this.pendingForms = /* @__PURE__ */ new Set();
+      this.activeUploaders = /* @__PURE__ */ new Set();
       this.redirect = false;
       this.href = null;
       this.joinCount = this.parent ? this.parent.joinCount - 1 : 0;
@@ -5453,24 +6635,26 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       };
       this.stopCallback = function() {
       };
-      this.pendingJoinOps = this.parent ? null : [];
+      this.pendingJoinOps = [];
       this.viewHooks = {};
       this.formSubmits = [];
       this.children = this.parent ? null : {};
       this.root.children[this.id] = {};
       this.formsForRecovery = {};
       this.channel = this.liveSocket.channel(`lv:${this.id}`, () => {
-        let url = this.href && this.expandURL(this.href);
+        var _a2;
+        const url = this.href && resolveURL(this.href);
         return {
           redirect: this.redirect ? url : void 0,
           url: this.redirect ? void 0 : url || void 0,
           params: this.connectParams(liveReferer),
           session: this.getSession(),
           static: this.getStatic(),
-          flash: this.flash,
+          flash: (_a2 = this.flash) != null ? _a2 : void 0,
           sticky: this.el.hasAttribute(PHX_STICKY)
         };
       });
+      this.portalElementIds = /* @__PURE__ */ new Set();
     }
     setHref(href) {
       this.href = href;
@@ -5483,14 +6667,16 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       return this.el.hasAttribute(PHX_MAIN);
     }
     connectParams(liveReferer) {
-      let params = this.liveSocket.params(this.el);
-      let manifest = dom_default.all(document, `[${this.binding(PHX_TRACK_STATIC)}]`).map((node) => node.src || node.href).filter((url) => typeof url === "string");
+      const params = this.liveSocket.params(this.el);
+      const manifest = dom_default.all(document, `[${this.binding(PHX_TRACK_STATIC)}]`).map(
+        (node) => "src" in node && node.src || "href" in node && node.href
+      ).filter((url) => typeof url === "string");
       if (manifest.length > 0) {
         params["_track_static"] = manifest;
       }
       params["_mounts"] = this.joinCount;
       params["_mount_attempts"] = this.joinAttempts;
-      params["_live_referer"] = liveReferer;
+      params["_live_referer"] = liveReferer != null ? liveReferer : void 0;
       this.joinAttempts++;
       return params;
     }
@@ -5501,26 +6687,37 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       return this.el.getAttribute(PHX_SESSION);
     }
     getStatic() {
-      let val = this.el.getAttribute(PHX_STATIC);
+      const val = this.el.getAttribute(PHX_STATIC);
       return val === "" ? null : val;
     }
     destroy(callback = function() {
     }) {
+      js_default.dropFocus(this);
       this.destroyAllChildren();
+      this.destroyPortalElements();
       this.destroyed = true;
+      this.activeUploaders.forEach((uploader) => uploader.cancel());
+      this.activeUploaders.clear();
+      dom_default.deletePrivate(this.el, "view");
       delete this.root.children[this.id];
       if (this.parent) {
         delete this.root.children[this.parent.id][this.id];
       }
-      clearTimeout(this.loaderTimer);
-      let onFinished = () => {
+      this.loaderTimer != null && clearTimeout(this.loaderTimer);
+      const onFinished = () => {
         callback();
-        for (let id in this.viewHooks) {
+        for (const id in this.viewHooks) {
           this.destroyHook(this.viewHooks[id]);
         }
       };
       dom_default.markPhxChildDestroyed(this.el);
-      this.log("destroyed", () => ["the child has been removed from the parent"]);
+      this.log(
+        "destroyed",
+        () => ["the child has been removed from the parent"],
+        {
+          code: "view.child-destroyed"
+        }
+      );
       this.channel.leave().receive("ok", onFinished).receive("error", onFinished).receive("timeout", onFinished);
     }
     setContainerClasses(...classes) {
@@ -5534,32 +6731,43 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       this.el.classList.add(...classes);
     }
     showLoader(timeout) {
-      clearTimeout(this.loaderTimer);
+      this.loaderTimer != null && clearTimeout(this.loaderTimer);
       if (timeout) {
         this.loaderTimer = setTimeout(() => this.showLoader(), timeout);
       } else {
-        for (let id in this.viewHooks) {
+        for (const id in this.viewHooks) {
           this.viewHooks[id].__disconnected();
         }
         this.setContainerClasses(PHX_LOADING_CLASS);
       }
     }
     execAll(binding) {
-      dom_default.all(this.el, `[${binding}]`, (el) => this.liveSocket.execJS(el, el.getAttribute(binding)));
+      dom_default.all(
+        this.el,
+        `[${binding}]`,
+        (el) => this.liveSocket.execJS(el, el.getAttribute(binding))
+      );
     }
     hideLoader() {
-      clearTimeout(this.loaderTimer);
-      clearTimeout(this.disconnectedTimer);
+      this.loaderTimer != null && clearTimeout(this.loaderTimer);
+      this.disconnectedTimer != null && clearTimeout(this.disconnectedTimer);
+      this.disconnectedTimer = null;
       this.setContainerClasses(PHX_CONNECTED_CLASS);
       this.execAll(this.binding("connected"));
     }
     triggerReconnected() {
-      for (let id in this.viewHooks) {
+      for (const id in this.viewHooks) {
         this.viewHooks[id].__reconnected();
       }
     }
-    log(kind, msgCallback) {
-      this.liveSocket.log(this, kind, msgCallback);
+    log(kind, msgCallback, diagnostic) {
+      this.liveSocket.log(this, kind, msgCallback, diagnostic);
+    }
+    logError(code, message, metadata, context = { attribution: "unknown" }) {
+      var _a2;
+      logError(code, message, metadata, __spreadValues({
+        viewId: (_a2 = this.id) != null ? _a2 : this.el.id
+      }, context));
     }
     transition(time, onStart, onDone = function() {
     }) {
@@ -5571,38 +6779,79 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     //  * a CID (Component ID), then we first search the component's element in the DOM
     //  * a selector, then we search the selector in the DOM and call the callback
     //    for each element found with the corresponding owner view
-    withinTargets(phxTarget, callback, dom = document, viewEl) {
+    withinTargets(phxTarget, callback, dom = document) {
       if (phxTarget instanceof HTMLElement || phxTarget instanceof SVGElement) {
-        return this.liveSocket.owner(phxTarget, (view) => callback(view, phxTarget));
+        return this.liveSocket.owner(
+          phxTarget,
+          (view) => callback(view, phxTarget)
+        );
       }
       if (isCid(phxTarget)) {
-        let targets = dom_default.findComponentNodeList(viewEl || this.el, phxTarget);
-        if (targets.length === 0) {
-          logError(`no component found matching phx-target of ${phxTarget}`);
+        const target = dom_default.findComponent(this.id, phxTarget, dom);
+        if (!target) {
+          this.logError(
+            "event.missing-component-target",
+            `no component found matching phx-target of ${phxTarget}`,
+            { target: phxTarget }
+          );
         } else {
-          callback(this, parseInt(phxTarget));
+          callback(
+            this,
+            typeof phxTarget === "number" ? phxTarget : parseInt(phxTarget)
+          );
         }
       } else {
-        let targets = Array.from(dom.querySelectorAll(phxTarget));
+        const targets = Array.from(dom.querySelectorAll(phxTarget));
         if (targets.length === 0) {
-          logError(`nothing found matching the phx-target selector "${phxTarget}"`);
+          this.logError(
+            "event.missing-selector-target",
+            `nothing found matching the phx-target selector "${phxTarget}"`,
+            { target: phxTarget },
+            { attribution: "app" }
+          );
         }
-        targets.forEach((target) => this.liveSocket.owner(target, (view) => callback(view, target)));
+        targets.forEach(
+          (target) => this.liveSocket.owner(target, (view) => callback(view, target))
+        );
       }
     }
     applyDiff(type, rawDiff, callback) {
-      this.log(type, () => ["", clone(rawDiff)]);
-      let { diff, reply, events, title } = Rendered.extract(rawDiff);
-      callback({ diff, reply, events });
-      if (typeof title === "string" || type == "mount") {
-        window.requestAnimationFrame(() => dom_default.putTitle(title));
+      const clonedDiff = clone(rawDiff);
+      this.log(type, () => ["received diff", clonedDiff], {
+        code: `view.diff-${type}`,
+        metadata: () => ({ diff: clonedDiff })
+      });
+      const { diff, reply, events, title } = Rendered.extract(rawDiff);
+      const ev = events.reduce(
+        (acc, args) => {
+          if (args.length === 3 && args[2] == true) {
+            acc.pre.push(args.slice(0, -1));
+          } else {
+            acc.post.push(args);
+          }
+          return acc;
+        },
+        { pre: [], post: [] }
+      );
+      this.liveSocket.dispatchEvents(ev.pre);
+      const update = () => {
+        callback({ diff, reply, events: ev.post });
+        if (typeof title === "string" || type == "mount" && this.isMain()) {
+          window.requestAnimationFrame(() => dom_default.putTitle(title));
+        }
+      };
+      if ("onDocumentPatch" in this.liveSocket.domCallbacks) {
+        this.liveSocket.triggerDOM("onDocumentPatch", [update]);
+      } else {
+        update();
       }
     }
     onJoin(resp) {
-      let { rendered, container, liveview_version } = resp;
+      const { rendered, container, liveview_version, pid } = resp;
       if (container) {
-        let [tag, attrs] = container;
+        const [tag, attrs] = container;
         this.el = dom_default.replaceRootContainer(this.el, tag, attrs);
+        dom_default.putPrivate(this.el, "view", this);
       }
       this.childJoins = 0;
       this.joinPending = true;
@@ -5618,12 +6867,25 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         });
       }
       if (liveview_version !== this.liveSocket.version()) {
-        console.error(`LiveView asset version mismatch. JavaScript version ${this.liveSocket.version()} vs. server ${liveview_version}. To avoid issues, please ensure that your assets use the same version as the server.`);
+        console.warn(
+          `LiveView asset version mismatch. JavaScript version ${this.liveSocket.version()} vs. server ${liveview_version}. To avoid issues, please ensure that your assets use the same version as the server.`
+        );
       }
-      browser_default.dropLocal(this.liveSocket.localStorage, window.location.pathname, CONSECUTIVE_RELOADS);
+      if (pid) {
+        this.el.setAttribute(PHX_LV_PID, pid);
+      }
+      browser_default.dropLocal(
+        this.liveSocket.localStorage,
+        window.location.pathname,
+        CONSECUTIVE_RELOADS
+      );
       this.applyDiff("mount", rendered, ({ diff, events }) => {
-        this.rendered = new Rendered(this.id, diff);
-        let [html2, streams] = this.renderContainer(null, "join");
+        this.rendered = new Rendered(
+          this.id,
+          diff,
+          () => this.liveSocket.RenderingBuffer
+        );
+        const [html2, streams] = this.renderContainer(null, "join");
         this.dropPendingRefs();
         this.joinCount++;
         this.joinAttempts = 0;
@@ -5643,60 +6905,93 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       if (this.joinCount > 1 || this.parent && !this.parent.isJoinPending()) {
         return this.applyJoinPatch(live_patch, html2, streams, events);
       }
-      let newChildren = dom_default.findPhxChildrenInFragment(html2, this.id).filter((toEl) => {
-        let fromEl = toEl.id && this.el.querySelector(`[id="${toEl.id}"]`);
-        let phxStatic = fromEl && fromEl.getAttribute(PHX_STATIC);
-        if (phxStatic) {
-          toEl.setAttribute(PHX_STATIC, phxStatic);
+      const newChildren = dom_default.findPhxChildrenInFragment(html2, this.id).filter(
+        (toEl) => {
+          const fromEl = toEl.id && this.el.querySelector(`[id="${toEl.id}"]`);
+          const phxStatic = fromEl && fromEl.getAttribute(PHX_STATIC);
+          if (phxStatic) {
+            toEl.setAttribute(PHX_STATIC, phxStatic);
+          }
+          if (fromEl) {
+            fromEl.setAttribute(PHX_ROOT_ID, this.root.id);
+          }
+          return this.joinChild(toEl);
         }
-        if (fromEl) {
-          fromEl.setAttribute(PHX_ROOT_ID, this.root.id);
-        }
-        return this.joinChild(toEl);
-      });
+      );
       if (newChildren.length === 0) {
         if (this.parent) {
-          this.root.pendingJoinOps.push([this, () => this.applyJoinPatch(live_patch, html2, streams, events)]);
+          this.root.pendingJoinOps.push([
+            this,
+            () => this.applyJoinPatch(live_patch, html2, streams, events)
+          ]);
           this.parent.ackJoin(this);
         } else {
           this.onAllChildJoinsComplete();
           this.applyJoinPatch(live_patch, html2, streams, events);
         }
       } else {
-        this.root.pendingJoinOps.push([this, () => this.applyJoinPatch(live_patch, html2, streams, events)]);
+        this.root.pendingJoinOps.push([
+          this,
+          () => this.applyJoinPatch(live_patch, html2, streams, events)
+        ]);
       }
     }
     attachTrueDocEl() {
-      this.el = dom_default.byId(this.id);
+      const el = dom_default.byId(this.id);
+      if (!el) {
+        throw new Error("unable to find root element for view");
+      }
+      this.el = el;
+      dom_default.putPrivate(this.el, "view", this);
       this.el.setAttribute(PHX_ROOT_ID, this.root.id);
     }
     // this is invoked for dead and live views, so we must filter by
     // by owner to ensure we aren't duplicating hooks across disconnect
     // and connected states. This also handles cases where hooks exist
     // in a root layout with a LV in the body
-    execNewMounted(parent = this.el) {
+    execNewMounted(parent = document) {
       let phxViewportTop = this.binding(PHX_VIEWPORT_TOP);
       let phxViewportBottom = this.binding(PHX_VIEWPORT_BOTTOM);
-      dom_default.all(parent, `[${phxViewportTop}], [${phxViewportBottom}]`, (hookEl) => {
-        if (this.ownsElement(hookEl)) {
-          dom_default.maintainPrivateHooks(hookEl, hookEl, phxViewportTop, phxViewportBottom);
+      this.all(
+        parent,
+        `[${phxViewportTop}], [${phxViewportBottom}]`,
+        (hookEl) => {
+          dom_default.maintainPrivateHooks(
+            hookEl,
+            hookEl,
+            phxViewportTop,
+            phxViewportBottom
+          );
           this.maybeAddNewHook(hookEl);
         }
-      });
-      dom_default.all(parent, `[${this.binding(PHX_HOOK)}], [data-phx-${PHX_HOOK}]`, (hookEl) => {
-        if (this.ownsElement(hookEl)) {
+      );
+      this.all(
+        parent,
+        `[${this.binding(PHX_HOOK)}], [data-phx-${PHX_HOOK}]`,
+        (hookEl) => {
           this.maybeAddNewHook(hookEl);
         }
+      );
+      this.all(parent, `[${this.binding(PHX_MOUNTED)}]`, (el) => {
+        this.maybeMounted(el);
       });
-      dom_default.all(parent, `[${this.binding(PHX_MOUNTED)}]`, (el) => {
+    }
+    all(parent, selector, callback) {
+      dom_default.all(parent, selector, (el) => {
         if (this.ownsElement(el)) {
-          this.maybeMounted(el);
+          callback(el);
         }
       });
     }
     applyJoinPatch(live_patch, html2, streams, events) {
+      if (this.joinCount > 1) {
+        if (this.pendingJoinOps.length) {
+          this.pendingJoinOps.forEach((cb) => typeof cb === "function" && cb());
+          this.pendingJoinOps = [];
+        }
+      }
       this.attachTrueDocEl();
-      let patch = new DOMPatch(this, this.el, this.id, html2, streams, null);
+      const patch = new DOMPatch(this, this.el, html2, streams, null);
       patch.markPrunableContentForRemoval();
       this.performPatch(patch, false, true);
       this.joinNewChildren();
@@ -5705,7 +7000,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       this.liveSocket.dispatchEvents(events);
       this.applyPendingUpdates();
       if (live_patch) {
-        let { kind, to } = live_patch;
+        const { kind, to } = live_patch;
         this.liveSocket.historyPatch(to, kind);
       }
       this.hideLoader();
@@ -5716,84 +7011,110 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     }
     triggerBeforeUpdateHook(fromEl, toEl) {
       this.liveSocket.triggerDOM("onBeforeElUpdated", [fromEl, toEl]);
-      let hook = this.getHook(fromEl);
-      let isIgnored = hook && dom_default.isIgnored(fromEl, this.binding(PHX_UPDATE));
+      const hook = this.getHook(fromEl);
+      const isIgnored = hook && dom_default.isIgnored(fromEl, this.binding(PHX_UPDATE));
       if (hook && !fromEl.isEqualNode(toEl) && !(isIgnored && isEqualObj(fromEl.dataset, toEl.dataset))) {
-        hook.__beforeUpdate();
+        hook.__beforeUpdate(toEl);
         return hook;
       }
     }
     maybeMounted(el) {
-      let phxMounted = el.getAttribute(this.binding(PHX_MOUNTED));
-      let hasBeenInvoked = phxMounted && dom_default.private(el, "mounted");
+      const phxMounted = el.getAttribute(this.binding(PHX_MOUNTED));
+      const hasBeenInvoked = phxMounted && dom_default.private(el, "mounted");
       if (phxMounted && !hasBeenInvoked) {
         this.liveSocket.execJS(el, phxMounted);
         dom_default.putPrivate(el, "mounted", true);
       }
     }
     maybeAddNewHook(el) {
-      let newHook = this.addHook(el);
+      const newHook = this.addHook(el);
       if (newHook) {
         newHook.__mounted();
       }
     }
     performPatch(patch, pruneCids, isJoinPatch = false) {
-      let removedEls = [];
+      const removedEls = [];
       let phxChildrenAdded = false;
-      let updatedHookIds = /* @__PURE__ */ new Set();
+      const updatedHookIds = /* @__PURE__ */ new Set();
+      const newHookIds = /* @__PURE__ */ new Set();
       this.liveSocket.triggerDOM("onPatchStart", [patch.targetContainer]);
-      patch.after("added", (el) => {
+      patch.afterAdded((el) => {
         this.liveSocket.triggerDOM("onNodeAdded", [el]);
-        let phxViewportTop = this.binding(PHX_VIEWPORT_TOP);
-        let phxViewportBottom = this.binding(PHX_VIEWPORT_BOTTOM);
+        const phxViewportTop = this.binding(PHX_VIEWPORT_TOP);
+        const phxViewportBottom = this.binding(PHX_VIEWPORT_BOTTOM);
         dom_default.maintainPrivateHooks(el, el, phxViewportTop, phxViewportBottom);
         this.maybeAddNewHook(el);
         if (el.getAttribute) {
           this.maybeMounted(el);
         }
       });
-      patch.after("phxChildAdded", (el) => {
+      patch.afterPhxChildAdded((el) => {
         if (dom_default.isPhxSticky(el)) {
           this.liveSocket.joinRootViews();
         } else {
           phxChildrenAdded = true;
         }
       });
-      patch.before("updated", (fromEl, toEl) => {
-        let hook = this.triggerBeforeUpdateHook(fromEl, toEl);
+      const hookAttr = this.binding(PHX_HOOK);
+      const privateHookAttr = `data-phx-${PHX_HOOK}`;
+      patch.beforeUpdated((fromEl, toEl) => {
+        const hook = this.triggerBeforeUpdateHook(fromEl, toEl);
         if (hook) {
-          updatedHookIds.add(fromEl.id);
+          if (fromEl.hasAttribute(hookAttr) && fromEl.getAttribute(hookAttr) !== toEl.getAttribute(hookAttr)) {
+            this.destroyHook(hook);
+            if (toEl.getAttribute(hookAttr)) {
+              newHookIds.add(toEl.id);
+            }
+          } else {
+            updatedHookIds.add(fromEl.id);
+          }
+        } else if (toEl.id && toEl.getAttribute && !this.getHook(fromEl)) {
+          if (toEl.getAttribute(hookAttr) || toEl.getAttribute(privateHookAttr)) {
+            newHookIds.add(toEl.id);
+          }
         }
+        js_default.onBeforeElUpdated(fromEl, toEl);
       });
-      patch.after("updated", (el) => {
+      patch.afterUpdated((el) => {
         if (updatedHookIds.has(el.id)) {
-          this.getHook(el).__updated();
+          const hook = this.getHook(el);
+          hook && hook.__updated();
+        } else if (newHookIds.has(el.id)) {
+          this.maybeAddNewHook(el);
         }
       });
-      patch.after("discarded", (el) => {
+      patch.afterDiscarded((el) => {
         if (el.nodeType === Node.ELEMENT_NODE) {
           removedEls.push(el);
         }
       });
-      patch.after("transitionsDiscarded", (els) => this.afterElementsRemoved(els, pruneCids));
+      patch.afterTransitionsDiscarded(
+        (els) => this.afterElementsRemoved(els, pruneCids)
+      );
       patch.perform(isJoinPatch);
       this.afterElementsRemoved(removedEls, pruneCids);
       this.liveSocket.triggerDOM("onPatchEnd", [patch.targetContainer]);
       return phxChildrenAdded;
     }
     afterElementsRemoved(elements, pruneCids) {
-      let destroyedCIDs = [];
+      const destroyedCIDs = [];
       elements.forEach((parent) => {
-        let components = dom_default.all(parent, `[${PHX_COMPONENT}]`);
-        let hooks = dom_default.all(parent, `[${this.binding(PHX_HOOK)}], [data-phx-hook]`);
+        const components = dom_default.all(
+          parent,
+          `[${PHX_VIEW_REF}="${this.id}"][${PHX_COMPONENT}]`
+        );
+        const hooks = dom_default.all(
+          parent,
+          `[${this.binding(PHX_HOOK)}], [data-phx-hook]`
+        );
         components.concat(parent).forEach((el) => {
-          let cid = this.componentID(el);
-          if (isCid(cid) && destroyedCIDs.indexOf(cid) === -1) {
+          const cid = this.componentID(el);
+          if (isCid(cid) && destroyedCIDs.indexOf(cid) === -1 && el.getAttribute(PHX_VIEW_REF) === this.id) {
             destroyedCIDs.push(cid);
           }
         });
         hooks.concat(parent).forEach((hookEl) => {
-          let hook = this.getHook(hookEl);
+          const hook = this.getHook(hookEl);
           hook && this.destroyHook(hook);
         });
       });
@@ -5802,37 +7123,60 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       }
     }
     joinNewChildren() {
-      dom_default.findPhxChildren(this.el, this.id).forEach((el) => this.joinChild(el));
+      dom_default.findPhxChildren(document, this.id).forEach((el) => this.joinChild(el));
     }
     maybeRecoverForms(html2, callback) {
+      var _a2;
       const phxChange = this.binding("change");
       const oldForms = this.root.formsForRecovery;
-      let template = document.createElement("template");
+      const template = document.createElement("template");
       template.innerHTML = html2;
+      if (!template.content.firstElementChild) {
+        return callback();
+      }
+      dom_default.all(template.content, `[${PHX_PORTAL}]`).forEach((portalTemplate) => {
+        var _a3;
+        if (!(portalTemplate instanceof HTMLTemplateElement)) {
+          return;
+        }
+        (_a3 = template.content.firstElementChild) == null ? void 0 : _a3.appendChild(
+          portalTemplate.content.firstElementChild
+        );
+      });
       const rootEl = template.content.firstElementChild;
       rootEl.id = this.id;
       rootEl.setAttribute(PHX_ROOT_ID, this.root.id);
       rootEl.setAttribute(PHX_SESSION, this.getSession());
-      rootEl.setAttribute(PHX_STATIC, this.getStatic());
-      rootEl.setAttribute(PHX_PARENT_ID, this.parent ? this.parent.id : null);
+      rootEl.setAttribute(PHX_STATIC, (_a2 = this.getStatic()) != null ? _a2 : "");
+      this.parent && rootEl.setAttribute(PHX_PARENT_ID, this.parent.id);
+      dom_default.putPrivate(rootEl, "view", this);
       const formsToRecover = (
         // we go over all forms in the new DOM; because this is only the HTML for the current
         // view, we can be sure that all forms are owned by this view:
-        dom_default.all(template.content, "form").filter((newForm) => newForm.id && oldForms[newForm.id]).filter((newForm) => !this.pendingForms.has(newForm.id)).filter((newForm) => oldForms[newForm.id].getAttribute(phxChange) === newForm.getAttribute(phxChange)).map((newForm) => {
+        dom_default.all(template.content, "form").filter((newForm) => newForm.id && oldForms[newForm.id]).filter((newForm) => !this.pendingForms.has(newForm.id)).filter(
+          (newForm) => oldForms[newForm.id].getAttribute(phxChange) === newForm.getAttribute(phxChange)
+        ).map((newForm) => {
           return [oldForms[newForm.id], newForm];
         })
       );
       if (formsToRecover.length === 0) {
         return callback();
       }
-      formsToRecover.forEach(([oldForm, newForm], i) => {
+      let formsRecovered = 0;
+      formsToRecover.forEach(([oldForm, newForm]) => {
         this.pendingForms.add(newForm.id);
-        this.pushFormRecovery(oldForm, newForm, template.content.firstElementChild, () => {
-          this.pendingForms.delete(newForm.id);
-          if (i === formsToRecover.length - 1) {
-            callback();
+        this.pushFormRecovery(
+          oldForm,
+          newForm,
+          template.content.firstElementChild,
+          () => {
+            this.pendingForms.delete(newForm.id);
+            formsRecovered++;
+            if (formsRecovered === formsToRecover.length) {
+              callback();
+            }
           }
-        });
+        );
       });
     }
     getChildById(id) {
@@ -5843,12 +7187,12 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       if (el.id === this.id) {
         return this;
       } else {
-        return (_a2 = this.children[el.getAttribute(PHX_PARENT_ID)]) == null ? void 0 : _a2[el.id];
+        return this.children && ((_a2 = this.children[el.getAttribute(PHX_PARENT_ID)]) == null ? void 0 : _a2[el.id]);
       }
     }
     destroyDescendent(id) {
-      for (let parentId in this.root.children) {
-        for (let childId in this.root.children[parentId]) {
+      for (const parentId in this.root.children) {
+        for (const childId in this.root.children[parentId]) {
           if (childId === id) {
             return this.root.children[parentId][childId].destroy();
           }
@@ -5856,9 +7200,9 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       }
     }
     joinChild(el) {
-      let child = this.getChildById(el.id);
+      const child = this.getChildById(el.id);
       if (!child) {
-        let view = new _View(el, this.liveSocket, this);
+        const view = new _View(el, this.liveSocket, this);
         this.root.children[this.id][view.id] = view;
         view.join();
         this.childJoins++;
@@ -5893,7 +7237,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     update(diff, events, isPending = false) {
       if (this.isJoinPending() || this.liveSocket.hasPendingLink() && this.root.isMain()) {
         if (!isPending) {
-          this.pendingDiffs.push({ diff, events });
+          this.pendingDiffs.push({ diff, events, joinCount: this.joinCount });
         }
         return false;
       }
@@ -5901,17 +7245,23 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       let phxChildrenAdded = false;
       if (this.rendered.isComponentOnlyDiff(diff)) {
         this.liveSocket.time("component patch complete", () => {
-          let parentCids = dom_default.findExistingParentCIDs(this.el, this.rendered.componentCIDs(diff));
+          const parentCids = dom_default.findExistingParentCIDs(
+            this.id,
+            this.rendered.componentCIDs(diff)
+          );
           parentCids.forEach((parentCID) => {
-            if (this.componentPatch(this.rendered.getComponent(diff, parentCID), parentCID)) {
+            if (this.componentPatch(
+              this.rendered.getComponent(diff, parentCID),
+              parentCID
+            )) {
               phxChildrenAdded = true;
             }
           });
         });
       } else if (!isEmpty(diff)) {
         this.liveSocket.time("full patch complete", () => {
-          let [html2, streams] = this.renderContainer(diff, "update");
-          let patch = new DOMPatch(this, this.el, this.id, html2, streams, null);
+          const [html2, streams] = this.renderContainer(diff, "update");
+          const patch = new DOMPatch(this, this.el, html2, streams, null);
           phxChildrenAdded = this.performPatch(patch, true);
         });
       }
@@ -5923,47 +7273,96 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     }
     renderContainer(diff, kind) {
       return this.liveSocket.time(`toString diff (${kind})`, () => {
-        let tag = this.el.tagName;
-        let cids = diff ? this.rendered.componentCIDs(diff) : null;
-        let [html2, streams] = this.rendered.toString(cids);
+        const tag = this.el.tagName;
+        const cids = diff ? this.rendered.componentCIDs(diff) : null;
+        const { buffer: html2, streams } = this.rendered.toString(cids);
         return [`<${tag}>${html2}</${tag}>`, streams];
       });
     }
     componentPatch(diff, cid) {
       if (isEmpty(diff))
         return false;
-      let [html2, streams] = this.rendered.componentToString(cid);
-      let patch = new DOMPatch(this, this.el, this.id, html2, streams, cid);
-      let childrenAdded = this.performPatch(patch, true);
+      const { buffer: html2, streams } = this.rendered.componentToString(cid);
+      const patch = new DOMPatch(this, this.el, html2, streams, cid);
+      const childrenAdded = this.performPatch(patch, true);
       return childrenAdded;
     }
     getHook(el) {
       return this.viewHooks[ViewHook.elementID(el)];
     }
     addHook(el) {
-      let hookElId = ViewHook.elementID(el);
+      const hookElId = ViewHook.elementID(el);
       if (el.getAttribute && !this.ownsElement(el)) {
         return;
       }
       if (hookElId && !this.viewHooks[hookElId]) {
-        let hook = dom_default.getCustomElHook(el) || logError(`no hook found for custom element: ${el.id}`);
+        if (ViewHook.deadHook(el)) {
+          return;
+        }
+        const hook = dom_default.getCustomElHook(el) || this.logError(
+          "hook.custom-element-missing-hook",
+          `no hook found for custom element: ${el.id}`,
+          { el },
+          { attribution: "app" }
+        );
         this.viewHooks[hookElId] = hook;
         hook.__attachView(this);
         return hook;
       } else if (hookElId || !el.getAttribute) {
         return;
       } else {
-        let hookName = el.getAttribute(`data-phx-${PHX_HOOK}`) || el.getAttribute(this.binding(PHX_HOOK));
-        let callbacks = this.liveSocket.getHookCallbacks(hookName);
-        if (callbacks) {
+        const hookName = el.getAttribute(`data-phx-${PHX_HOOK}`) || el.getAttribute(this.binding(PHX_HOOK));
+        if (!hookName) {
+          return;
+        }
+        const hookDefinition = this.liveSocket.getHookDefinition(hookName);
+        if (hookDefinition) {
           if (!el.id) {
-            logError(`no DOM ID for hook "${hookName}". Hooks require a unique ID on each element.`, el);
+            this.logError(
+              "hook.missing-id",
+              `no DOM ID for hook "${hookName}". Hooks require a unique ID on each element.`,
+              { el, hookName },
+              { attribution: "app" }
+            );
+            return;
           }
-          let hook = new ViewHook(this, el, callbacks);
-          this.viewHooks[ViewHook.elementID(hook.el)] = hook;
-          return hook;
+          let hookInstance;
+          try {
+            if (typeof hookDefinition === "function" && hookDefinition.prototype instanceof ViewHook) {
+              hookInstance = new hookDefinition(this, el);
+            } else if (typeof hookDefinition === "object" && hookDefinition !== null) {
+              hookInstance = new ViewHook(this, el, hookDefinition);
+            } else {
+              this.logError(
+                "hook.invalid-definition",
+                `Invalid hook definition for "${hookName}". Expected a class extending ViewHook or an object definition.`,
+                { el, hookName },
+                { attribution: "app" }
+              );
+              return;
+            }
+          } catch (e) {
+            const errorMessage = e instanceof Error ? e.message : String(e);
+            this.logError(
+              "hook.creation-failed",
+              `Failed to create hook "${hookName}": ${errorMessage}`,
+              { el, hookName, error: e },
+              { attribution: "app" }
+            );
+            return;
+          }
+          this.viewHooks[ViewHook.elementID(hookInstance.el)] = hookInstance;
+          return hookInstance;
         } else if (hookName !== null) {
-          logError(`unknown hook found for "${hookName}"`, el);
+          this.logError(
+            "hook.unknown",
+            `unknown hook found for "${hookName}"`,
+            {
+              el,
+              hookName
+            },
+            { attribution: "app" }
+          );
         }
       }
     }
@@ -5975,20 +7374,37 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     }
     applyPendingUpdates() {
       this.pendingDiffs = this.pendingDiffs.filter(
-        ({ diff, events }) => !this.update(diff, events, true)
+        ({ diff, events, joinCount }) => {
+          if (joinCount !== this.joinCount) {
+            this.log(
+              "update",
+              () => ["discarded diff from previous join", diff],
+              {
+                code: "view.stale-diff-discarded",
+                metadata: () => ({ joinCount, currentJoinCount: this.joinCount })
+              }
+            );
+            return false;
+          }
+          return !this.update(diff, events, true);
+        }
       );
       this.eachChild((child) => child.applyPendingUpdates());
     }
     eachChild(callback) {
-      let children = this.root.children[this.id] || {};
-      for (let id in children) {
+      const children = this.root.children[this.id] || {};
+      for (const id in children) {
         callback(this.getChildById(id));
       }
     }
     onChannel(event, cb) {
       this.liveSocket.onChannel(this.channel, event, (resp) => {
-        if (this.isJoinPending()) {
-          this.root.pendingJoinOps.push([this, () => cb(resp)]);
+        if (this.isJoinPending() && !["redirect", "live_redirect"].includes(event)) {
+          if (this.joinCount > 1) {
+            this.pendingJoinOps.push(() => cb(resp));
+          } else {
+            this.root.pendingJoinOps.push([this, () => cb(resp)]);
+          }
         } else {
           this.liveSocket.requestDOMUpdate(() => cb(resp));
         }
@@ -5997,10 +7413,17 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     bindChannel() {
       this.liveSocket.onChannel(this.channel, "diff", (rawDiff) => {
         this.liveSocket.requestDOMUpdate(() => {
-          this.applyDiff("update", rawDiff, ({ diff, events }) => this.update(diff, events));
+          this.applyDiff(
+            "update",
+            rawDiff,
+            ({ diff, events }) => this.update(diff, events)
+          );
         });
       });
-      this.onChannel("redirect", ({ to, flash }) => this.onRedirect({ to, flash }));
+      this.onChannel(
+        "redirect",
+        ({ to, flash }) => this.onRedirect({ to, flash })
+      );
       this.onChannel("live_patch", (redir) => this.onLivePatch(redir));
       this.onChannel("live_redirect", (redir) => this.onLiveRedirect(redir));
       this.channel.onError((reason) => this.onError(reason));
@@ -6010,21 +7433,24 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       this.eachChild((child) => child.destroy());
     }
     onLiveRedirect(redir) {
-      let { to, kind, flash } = redir;
-      let url = this.expandURL(to);
-      let e = new CustomEvent("phx:server-navigate", { detail: { to, kind, flash } });
+      const { to, kind, flash } = redir;
+      const url = resolveURL(to);
+      const e = new CustomEvent("phx:server-navigate", {
+        detail: { to, kind, flash }
+      });
       this.liveSocket.historyRedirect(e, url, kind, flash);
     }
     onLivePatch(redir) {
-      let { to, kind } = redir;
-      this.href = this.expandURL(to);
+      const { to, kind } = redir;
+      this.href = resolveURL(to);
       this.liveSocket.historyPatch(to, kind);
     }
-    expandURL(to) {
-      return to.startsWith("/") ? `${window.location.protocol}//${window.location.host}${to}` : to;
-    }
-    onRedirect({ to, flash, reloadToken }) {
-      this.liveSocket.redirect(to, flash, reloadToken);
+    onRedirect({
+      to,
+      flash,
+      reloadToken
+    }) {
+      this.liveSocket.redirect(to, flash != null ? flash : null, reloadToken != null ? reloadToken : null);
     }
     isDestroyed() {
       return this.destroyed;
@@ -6032,15 +7458,14 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     joinDead() {
       this.isDead = true;
     }
-    joinPush() {
-      this.joinPush = this.joinPush || this.channel.join();
-      return this.joinPush;
-    }
     join(callback) {
       this.showLoader(this.liveSocket.loaderTimeout);
       this.bindChannel();
       if (this.isMain()) {
-        this.stopCallback = this.liveSocket.withPageLoading({ to: this.href, kind: "initial" });
+        this.stopCallback = this.liveSocket.withPageLoading({
+          to: this.href,
+          kind: "initial"
+        });
       }
       this.joinCallback = (onDone) => {
         onDone = onDone || function() {
@@ -6054,13 +7479,43 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       });
     }
     onJoinError(resp) {
+      if (resp.events) {
+        this.liveSocket.dispatchEvents(resp.events);
+      }
       if (resp.reason === "reload") {
-        this.log("error", () => [`failed mount with ${resp.status}. Falling back to page reload`, resp]);
-        this.onRedirect({ to: this.root.href, reloadToken: resp.token });
+        this.log(
+          "error",
+          () => [
+            `failed mount with ${resp.status}. Falling back to page reload`,
+            resp
+          ],
+          {
+            code: "view.mount-reload",
+            level: "error",
+            metadata: () => ({ status: resp.status }),
+            context: { attribution: "app" }
+          }
+        );
+        this.onRedirect({
+          to: this.liveSocket.main.href,
+          reloadToken: resp.token
+        });
         return;
       } else if (resp.reason === "unauthorized" || resp.reason === "stale") {
-        this.log("error", () => ["unauthorized live_redirect. Falling back to page request", resp]);
-        this.onRedirect({ to: this.root.href, flash: this.flash });
+        this.log(
+          "error",
+          () => [
+            "unauthorized live_redirect. Falling back to page request",
+            resp
+          ],
+          {
+            code: "view.unauthorized-live-redirect",
+            level: "error",
+            metadata: () => ({ reason: resp.reason }),
+            context: { attribution: "app" }
+          }
+        );
+        this.onRedirect({ to: this.liveSocket.main.href, flash: this.flash });
         return;
       }
       if (resp.redirect || resp.live_redirect) {
@@ -6073,22 +7528,57 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       if (resp.live_redirect) {
         return this.onLiveRedirect(resp.live_redirect);
       }
-      this.log("error", () => ["unable to join", resp]);
+      const timedOut = resp.reason === "timeout";
+      const attribution = timedOut || resp.source === "transport" ? "network" : "app";
+      this.log(
+        "error",
+        () => [timedOut ? "join timed out" : "unable to join", resp],
+        {
+          code: timedOut ? "view.join-timeout" : "view.join-failed",
+          level: "error",
+          metadata: () => timedOut ? { error: resp } : { response: resp },
+          context: { attribution }
+        }
+      );
       if (this.isMain()) {
-        this.displayError([PHX_LOADING_CLASS, PHX_ERROR_CLASS, PHX_SERVER_ERROR_CLASS]);
+        this.displayError(
+          [PHX_LOADING_CLASS, PHX_ERROR_CLASS, PHX_SERVER_ERROR_CLASS],
+          { unstructuredError: resp, errorKind: "server" }
+        );
         if (this.liveSocket.isConnected()) {
           this.liveSocket.reloadWithJitter(this);
         }
       } else {
         if (this.joinAttempts >= MAX_CHILD_JOIN_ATTEMPTS) {
-          this.root.displayError([PHX_LOADING_CLASS, PHX_ERROR_CLASS, PHX_SERVER_ERROR_CLASS]);
-          this.log("error", () => [`giving up trying to mount after ${MAX_CHILD_JOIN_ATTEMPTS} tries`, resp]);
+          this.root.displayError(
+            [PHX_LOADING_CLASS, PHX_ERROR_CLASS, PHX_SERVER_ERROR_CLASS],
+            { unstructuredError: resp, errorKind: "server" }
+          );
+          this.log(
+            "error",
+            () => [
+              `giving up trying to mount after ${MAX_CHILD_JOIN_ATTEMPTS} tries`,
+              resp
+            ],
+            {
+              code: "view.mount-attempts-exhausted",
+              level: "error",
+              metadata: () => ({
+                attempts: MAX_CHILD_JOIN_ATTEMPTS,
+                response: resp
+              })
+            }
+          );
           this.destroy();
+          return;
         }
-        let trueChildEl = dom_default.byId(this.el.id);
+        const trueChildEl = dom_default.byId(this.el.id);
         if (trueChildEl) {
           dom_default.mergeAttrs(trueChildEl, this.el);
-          this.displayError([PHX_LOADING_CLASS, PHX_ERROR_CLASS, PHX_SERVER_ERROR_CLASS]);
+          this.displayError(
+            [PHX_LOADING_CLASS, PHX_ERROR_CLASS, PHX_SERVER_ERROR_CLASS],
+            { unstructuredError: resp, errorKind: "server" }
+          );
           this.el = trueChildEl;
         } else {
           this.destroy();
@@ -6104,9 +7594,6 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       }
       this.destroyAllChildren();
       this.liveSocket.dropActiveElement(this);
-      if (document.activeElement) {
-        document.activeElement.blur();
-      }
       if (this.liveSocket.isUnloaded()) {
         this.showLoader(BEFORE_UNLOAD_LOADER_TIMEOUT);
       }
@@ -6114,57 +7601,90 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     onError(reason) {
       this.onClose(reason);
       if (this.liveSocket.isConnected()) {
-        this.log("error", () => ["view crashed", reason]);
+        this.log("error", () => ["view crashed", reason], {
+          code: "view.crashed",
+          level: "error",
+          metadata: () => ({ reason }),
+          context: { attribution: "app" }
+        });
       }
       if (!this.liveSocket.isUnloaded()) {
         if (this.liveSocket.isConnected()) {
-          this.displayError([PHX_LOADING_CLASS, PHX_ERROR_CLASS, PHX_SERVER_ERROR_CLASS]);
+          this.displayError(
+            [PHX_LOADING_CLASS, PHX_ERROR_CLASS, PHX_SERVER_ERROR_CLASS],
+            { unstructuredError: reason, errorKind: "server" }
+          );
         } else {
-          this.displayError([PHX_LOADING_CLASS, PHX_ERROR_CLASS, PHX_CLIENT_ERROR_CLASS]);
+          this.displayError(
+            [PHX_LOADING_CLASS, PHX_ERROR_CLASS, PHX_CLIENT_ERROR_CLASS],
+            { unstructuredError: reason, errorKind: "client" }
+          );
         }
       }
     }
-    displayError(classes) {
+    displayError(classes, details = {}) {
       if (this.isMain()) {
-        dom_default.dispatchEvent(window, "phx:page-loading-start", { detail: { to: this.href, kind: "error" } });
+        dom_default.dispatchEvent(window, "phx:page-loading-start", {
+          detail: __spreadValues({ to: this.href, kind: "error" }, details)
+        });
       }
       this.showLoader();
       this.setContainerClasses(...classes);
       this.delayedDisconnected();
     }
     delayedDisconnected() {
+      if (this.disconnectedTimer != null) {
+        return;
+      }
       this.disconnectedTimer = setTimeout(() => {
+        this.disconnectedTimer = null;
         this.execAll(this.binding("disconnected"));
       }, this.liveSocket.disconnectedTimeout);
     }
     wrapPush(callerPush, receives) {
-      let latency = this.liveSocket.getLatencySim();
-      let withLatency = latency ? (cb) => setTimeout(() => !this.isDestroyed() && cb(), latency) : (cb) => !this.isDestroyed() && cb();
+      const latency = this.liveSocket.getLatencySim();
+      const withLatency = latency ? (cb) => setTimeout(() => !this.isDestroyed() && cb(), latency) : (cb) => !this.isDestroyed() && cb();
       withLatency(() => {
-        callerPush().receive("ok", (resp) => withLatency(() => receives.ok && receives.ok(resp))).receive("error", (reason) => withLatency(() => receives.error && receives.error(reason))).receive("timeout", () => withLatency(() => receives.timeout && receives.timeout()));
+        callerPush().receive(
+          "ok",
+          (resp) => withLatency(() => receives.ok && receives.ok(resp))
+        ).receive(
+          "error",
+          (reason) => withLatency(() => receives.error && receives.error(reason))
+        ).receive(
+          "timeout",
+          () => withLatency(() => receives.timeout && receives.timeout())
+        );
       });
     }
     pushWithReply(refGenerator, event, payload) {
       if (!this.isConnected()) {
-        return Promise.reject({ error: "noconnection" });
+        return Promise.resolve({
+          type: "error",
+          error: "no connection",
+          context: { attribution: "network" }
+        });
       }
-      let [ref, [el], opts] = refGenerator ? refGenerator() : [null, [], {}];
-      let oldJoinCount = this.joinCount;
+      const [ref, [el], opts] = refGenerator ? refGenerator({ payload }) : [null, [], {}];
+      const oldJoinCount = this.joinCount;
       let onLoadingDone = function() {
       };
       if (opts.page_loading) {
-        onLoadingDone = this.liveSocket.withPageLoading({ kind: "element", target: el });
+        onLoadingDone = this.liveSocket.withPageLoading({
+          kind: "element",
+          target: el
+        });
       }
       if (typeof payload.cid !== "number") {
         delete payload.cid;
       }
-      return new Promise((resolve, reject) => {
+      return new Promise((resolve) => {
         this.wrapPush(() => this.channel.push(event, payload, PUSH_TIMEOUT), {
           ok: (resp) => {
             if (ref !== null) {
               this.lastAckRef = ref;
             }
-            let finish = (hookReply) => {
+            const finish = (hookReply) => {
               if (resp.redirect) {
                 this.onRedirect(resp.redirect);
               }
@@ -6175,7 +7695,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
                 this.onLiveRedirect(resp.live_redirect);
               }
               onLoadingDone();
-              resolve({ resp, reply: hookReply });
+              resolve({ type: "ok", resp, reply: hookReply, ref });
             };
             if (resp.diff) {
               this.liveSocket.requestDOMUpdate(() => {
@@ -6194,12 +7714,36 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
               finish(null);
             }
           },
-          error: (reason) => reject({ error: reason }),
+          error: (reason) => {
+            onLoadingDone();
+            resolve({
+              type: "error",
+              error: `failed with reason: ${JSON.stringify(reason)}`,
+              context: {
+                attribution: "app"
+              }
+            });
+          },
           timeout: () => {
-            reject({ timeout: true });
+            onLoadingDone();
+            resolve({
+              type: "error",
+              error: "push timeout",
+              context: { attribution: "network" }
+            });
             if (this.joinCount === oldJoinCount) {
               this.liveSocket.reloadWithJitter(this, () => {
-                this.log("timeout", () => ["received timeout while communicating with server. Falling back to hard refresh for recovery"]);
+                this.log(
+                  "timeout",
+                  () => [
+                    "received timeout while communicating with server. Falling back to hard refresh for recovery"
+                  ],
+                  {
+                    code: "view.push-timeout-recovery",
+                    level: "error",
+                    context: { attribution: "network" }
+                  }
+                );
               });
             }
           }
@@ -6210,14 +7754,18 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       if (!this.isConnected()) {
         return;
       }
-      let selector = `[${PHX_REF_SRC}="${this.refSrc()}"]`;
+      const selector = `[${PHX_REF_SRC}="${this.refSrc()}"]`;
       if (onlyEls) {
         onlyEls = new Set(onlyEls);
         dom_default.all(document, selector, (parent) => {
           if (onlyEls && !onlyEls.has(parent)) {
             return;
           }
-          dom_default.all(parent, selector, (child) => this.undoElRef(child, ref, phxEvent));
+          dom_default.all(
+            parent,
+            selector,
+            (child) => this.undoElRef(child, ref, phxEvent)
+          );
           this.undoElRef(parent, ref, phxEvent);
         });
       } else {
@@ -6225,11 +7773,17 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       }
     }
     undoElRef(el, ref, phxEvent) {
-      let elRef = new ElementRef(el);
+      const elRef = new ElementRef(el);
       elRef.maybeUndo(ref, phxEvent, (clonedTree) => {
-        let patch = new DOMPatch(this, el, this.id, clonedTree, [], null, { undoRef: ref });
+        const patch = new DOMPatch(this, el, clonedTree, /* @__PURE__ */ new Set(), null, {
+          undoRef: ref
+        });
         const phxChildrenAdded = this.performPatch(patch, true);
-        dom_default.all(el, `[${PHX_REF_SRC}="${this.refSrc()}"]`, (child) => this.undoElRef(child, ref, phxEvent));
+        dom_default.all(
+          el,
+          `[${PHX_REF_SRC}="${this.refSrc()}"]`,
+          (child) => this.undoElRef(child, ref, phxEvent)
+        );
         if (phxChildrenAdded) {
           this.joinNewChildren();
         }
@@ -6239,47 +7793,56 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       return this.el.id;
     }
     putRef(elements, phxEvent, eventType, opts = {}) {
-      let newRef = this.ref++;
-      let disableWith = this.binding(PHX_DISABLE_WITH);
+      const newRef = this.ref++;
+      const disableWith = this.binding(PHX_DISABLE_WITH);
       if (opts.loading) {
-        let loadingEls = dom_default.all(document, opts.loading).map((el) => {
+        const loadingEls = dom_default.all(document, opts.loading).map((el) => {
           return { el, lock: true, loading: true };
         });
         elements = elements.concat(loadingEls);
       }
-      for (let { el, lock, loading } of elements) {
+      for (const { el, lock, loading } of elements) {
         if (!lock && !loading) {
           throw new Error("putRef requires lock or loading");
         }
         el.setAttribute(PHX_REF_SRC, this.refSrc());
         if (loading) {
-          el.setAttribute(PHX_REF_LOADING, newRef);
+          el.setAttribute(PHX_REF_LOADING, newRef.toString());
         }
         if (lock) {
-          el.setAttribute(PHX_REF_LOCK, newRef);
+          el.setAttribute(PHX_REF_LOCK, newRef.toString());
         }
         if (!loading || opts.submitter && !(el === opts.submitter || el === opts.form)) {
           continue;
         }
-        let lockCompletePromise = new Promise((resolve) => {
-          el.addEventListener(`phx:undo-lock:${newRef}`, () => resolve(detail), { once: true });
+        const lockCompletePromise = new Promise((resolve) => {
+          el.addEventListener(`phx:undo-lock:${newRef}`, () => resolve(detail), {
+            once: true
+          });
         });
-        let loadingCompletePromise = new Promise((resolve) => {
-          el.addEventListener(`phx:undo-loading:${newRef}`, () => resolve(detail), { once: true });
+        const loadingCompletePromise = new Promise((resolve) => {
+          el.addEventListener(
+            `phx:undo-loading:${newRef}`,
+            () => resolve(detail),
+            { once: true }
+          );
         });
         el.classList.add(`phx-${eventType}-loading`);
-        let disableText = el.getAttribute(disableWith);
+        const disableText = el.getAttribute(disableWith);
         if (disableText !== null) {
           if (!el.getAttribute(PHX_DISABLE_WITH_RESTORE)) {
-            el.setAttribute(PHX_DISABLE_WITH_RESTORE, el.innerText);
+            el.setAttribute(PHX_DISABLE_WITH_RESTORE, el.textContent || "");
           }
           if (disableText !== "") {
-            el.innerText = disableText;
+            el.textContent = disableText;
           }
-          el.setAttribute(PHX_DISABLED, el.getAttribute(PHX_DISABLED) || el.disabled);
+          el.setAttribute(
+            PHX_DISABLED,
+            el.getAttribute(PHX_DISABLED) || ("disabled" in el ? String(el.disabled) : "")
+          );
           el.setAttribute("disabled", "");
         }
-        let detail = {
+        const detail = {
           event: phxEvent,
           eventType,
           ref: newRef,
@@ -6300,21 +7863,38 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
               }
               lockEl.setAttribute(PHX_REF_LOCK, newRef);
               lockEl.setAttribute(PHX_REF_SRC, this.refSrc());
-              lockEl.addEventListener(`phx:lock-stop:${newRef}`, () => resolve(detail), { once: true });
+              lockEl.addEventListener(
+                `phx:undo-lock:${newRef}`,
+                () => resolve(detail),
+                { once: true }
+              );
             });
           }
         };
-        el.dispatchEvent(new CustomEvent("phx:push", {
-          detail,
-          bubbles: true,
-          cancelable: false
-        }));
-        if (phxEvent) {
-          el.dispatchEvent(new CustomEvent(`phx:push:${phxEvent}`, {
+        if (opts.payload) {
+          detail["payload"] = opts.payload;
+        }
+        if (opts.target) {
+          detail["target"] = opts.target;
+        }
+        if (opts.originalEvent) {
+          detail["originalEvent"] = opts.originalEvent;
+        }
+        el.dispatchEvent(
+          new CustomEvent("phx:push", {
             detail,
             bubbles: true,
             cancelable: false
-          }));
+          })
+        );
+        if (phxEvent) {
+          el.dispatchEvent(
+            new CustomEvent(`phx:push:${phxEvent}`, {
+              detail,
+              bubbles: true,
+              cancelable: false
+            })
+          );
         }
       }
       return [newRef, elements.map(({ el }) => el), opts];
@@ -6323,16 +7903,16 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       return this.lastAckRef !== null && this.lastAckRef >= ref;
     }
     componentID(el) {
-      let cid = el.getAttribute && el.getAttribute(PHX_COMPONENT);
+      const cid = el.getAttribute && el.getAttribute(PHX_COMPONENT);
       return cid ? parseInt(cid) : null;
     }
     targetComponentID(target, targetCtx, opts = {}) {
       if (isCid(targetCtx)) {
         return targetCtx;
       }
-      let cidOrSelector = opts.target || target.getAttribute(this.binding("target"));
+      const cidOrSelector = opts.target || target.getAttribute(this.binding("target"));
       if (isCid(cidOrSelector)) {
-        return parseInt(cidOrSelector);
+        return typeof cidOrSelector === "number" ? cidOrSelector : parseInt(cidOrSelector);
       } else if (targetCtx && (cidOrSelector !== null || opts.target)) {
         return this.closestComponentID(targetCtx);
       } else {
@@ -6343,32 +7923,66 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       if (isCid(targetCtx)) {
         return targetCtx;
       } else if (targetCtx) {
-        return maybe(targetCtx.closest(`[${PHX_COMPONENT}]`), (el) => this.ownsElement(el) && this.componentID(el));
+        return maybe(
+          // We either use the closest data-phx-component binding, or -
+          // in case of portals - continue with the portal source.
+          // This is necessary if teleporting an element outside of its LiveComponent.
+          targetCtx.closest(`[${PHX_COMPONENT}],[${PHX_TELEPORTED_SRC}]`),
+          (el) => {
+            if (el.hasAttribute(PHX_COMPONENT)) {
+              return this.ownsElement(el) && this.componentID(el);
+            }
+            if (el.hasAttribute(PHX_TELEPORTED_SRC)) {
+              const portalParent = dom_default.byId(el.getAttribute(PHX_TELEPORTED_SRC));
+              return this.closestComponentID(portalParent);
+            }
+          }
+        );
       } else {
         return null;
       }
     }
-    pushHookEvent(el, targetCtx, event, payload, onReply) {
+    pushHookEvent(el, targetCtx, event, payload) {
       if (!this.isConnected()) {
-        this.log("hook", () => ["unable to push hook event. LiveView not connected", event, payload]);
-        return false;
+        this.log(
+          "hook",
+          () => [
+            "unable to push hook event. LiveView not connected",
+            { event, payload }
+          ],
+          {
+            code: "hook.push-disconnected",
+            metadata: () => ({ event, payload }),
+            context: { attribution: "network" }
+          }
+        );
+        return Promise.reject(
+          new Error("unable to push hook event. LiveView not connected")
+        );
       }
-      let [ref, els, opts] = this.putRef([{ el, loading: true, lock: true }], event, "hook");
-      this.pushWithReply(() => [ref, els, opts], "event", {
+      const refGenerator = () => this.putRef([{ el, loading: true, lock: true }], event, "hook", {
+        payload,
+        target: targetCtx
+      });
+      return this.pushWithReply(refGenerator, "event", {
         type: "hook",
         event,
         value: payload,
         cid: this.closestComponentID(targetCtx)
-      }).then(({ resp: _resp, reply: hookReply }) => onReply(hookReply, ref));
-      return ref;
+      }).then((result) => {
+        if (result.type === "error") {
+          throw new Error("Failed to push hook event: " + result.error);
+        }
+        return { reply: result.reply, ref: result.ref };
+      });
     }
     extractMeta(el, meta, value) {
-      let prefix = this.binding("value-");
+      const prefix = this.binding("value-");
       for (let i = 0; i < el.attributes.length; i++) {
         if (!meta) {
           meta = {};
         }
-        let name = el.attributes[i].name;
+        const name = el.attributes[i].name;
         if (name.startsWith(prefix)) {
           meta[name.replace(prefix, "")] = el.getAttribute(name);
         }
@@ -6386,19 +8000,113 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         if (!meta) {
           meta = {};
         }
-        for (let key in value) {
+        for (const key in value) {
           meta[key] = value[key];
         }
       }
       return meta;
     }
+    serializeForm(form, opts = {}, onlyNames = []) {
+      const { submitter } = opts;
+      let injectedElement;
+      if (submitter && submitter.name) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        const formId = submitter.getAttribute("form");
+        if (formId) {
+          input.setAttribute("form", formId);
+        }
+        input.name = submitter.name;
+        input.value = submitter.value;
+        submitter.parentElement.insertBefore(input, submitter);
+        injectedElement = input;
+      }
+      const formData = new FormData(form);
+      const toRemove = [];
+      formData.forEach((val, key, _index) => {
+        if (val instanceof File) {
+          toRemove.push(key);
+        }
+      });
+      toRemove.forEach((key) => formData.delete(key));
+      const params = new URLSearchParams();
+      const { inputsUnused, onlyHiddenInputs } = Array.from(form.elements).reduce(
+        (acc, input) => {
+          if (!dom_default.isFormAssociated(input)) {
+            return acc;
+          }
+          const { inputsUnused: inputsUnused2, onlyHiddenInputs: onlyHiddenInputs2 } = acc;
+          const key = input.name;
+          if (!key) {
+            return acc;
+          }
+          if (inputsUnused2[key] === void 0) {
+            inputsUnused2[key] = true;
+          }
+          if (onlyHiddenInputs2[key] === void 0) {
+            onlyHiddenInputs2[key] = true;
+          }
+          const inputSkipUnusedField = input.hasAttribute(
+            this.binding(PHX_NO_UNUSED_FIELD)
+          );
+          const isUsed = dom_default.private(input, PHX_HAS_FOCUSED) || dom_default.private(input, PHX_HAS_SUBMITTED) || inputSkipUnusedField;
+          const isHidden = input.type === "hidden";
+          inputsUnused2[key] = inputsUnused2[key] && !isUsed;
+          onlyHiddenInputs2[key] = onlyHiddenInputs2[key] && isHidden;
+          return acc;
+        },
+        { inputsUnused: {}, onlyHiddenInputs: {} }
+      );
+      const formSkipUnusedFields = form.hasAttribute(
+        this.binding(PHX_NO_UNUSED_FIELD)
+      );
+      for (const [key, val] of formData.entries()) {
+        if (onlyNames.length === 0 || onlyNames.indexOf(key) >= 0) {
+          const isUnused = inputsUnused[key];
+          const hidden = onlyHiddenInputs[key];
+          const skipUnusedCheck = formSkipUnusedFields;
+          if (!skipUnusedCheck && isUnused && !(submitter && submitter.name == key) && !hidden) {
+            params.append(prependFormDataKey(key, "_unused_"), "");
+          }
+          if (typeof val === "string") {
+            params.append(key, val);
+          }
+        }
+      }
+      if (submitter && injectedElement) {
+        submitter.parentElement.removeChild(injectedElement);
+      }
+      return params.toString();
+    }
     pushEvent(type, el, targetCtx, phxEvent, meta, opts = {}, onReply) {
-      this.pushWithReply(() => this.putRef([{ el, loading: true, lock: true }], phxEvent, type, opts), "event", {
-        type,
-        event: phxEvent,
-        value: this.extractMeta(el, meta, opts.value),
-        cid: this.targetComponentID(el, targetCtx, opts)
-      }).then(({ reply }) => onReply && onReply(reply)).catch((error) => logError("Failed to push event", error));
+      this.pushWithReply(
+        (maybePayload) => this.putRef([{ el, loading: true, lock: true }], phxEvent, type, __spreadProps(__spreadValues({}, opts), {
+          payload: maybePayload == null ? void 0 : maybePayload.payload
+        })),
+        "event",
+        {
+          type,
+          event: phxEvent,
+          value: this.extractMeta(el, meta, opts.value),
+          cid: this.targetComponentID(el, targetCtx, opts)
+        }
+      ).then((result) => {
+        if (result.type === "ok") {
+          onReply && onReply(result.reply);
+        } else {
+          this.logError(
+            "event.push-failed",
+            "Failed to push event",
+            {
+              error: result.error,
+              type,
+              phxEvent,
+              el
+            },
+            result.context
+          );
+        }
+      });
     }
     pushFileProgress(fileEl, entryRef, progress, onReply = function() {
     }) {
@@ -6409,7 +8117,18 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
           entry_ref: entryRef,
           progress,
           cid: view.targetComponentID(fileEl.form, targetCtx)
-        }).then(({ resp }) => onReply(resp)).catch((error) => logError("Failed to push file progress", error));
+        }).then((result) => {
+          if (result.type === "ok") {
+            onReply();
+          } else {
+            view.logError(
+              "upload.progress-push-failed",
+              "Failed to push file progress",
+              { error: result.error, fileEl, entryRef, progress },
+              result.context
+            );
+          }
+        });
       });
     }
     pushInput(inputEl, targetCtx, forceCid, phxEvent, opts, callback) {
@@ -6417,29 +8136,36 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         throw new Error("form events require the input to be inside a form");
       }
       let uploads;
-      let cid = isCid(forceCid) ? forceCid : this.targetComponentID(inputEl.form, targetCtx, opts);
-      let refGenerator = () => {
-        return this.putRef([
-          { el: inputEl, loading: true, lock: true },
-          { el: inputEl.form, loading: true, lock: true }
-        ], phxEvent, "change", opts);
+      const cid = isCid(forceCid) ? forceCid : this.targetComponentID(inputEl.form, targetCtx, opts);
+      const refGenerator = (maybePayload) => {
+        return this.putRef(
+          [
+            { el: inputEl, loading: true, lock: true },
+            { el: inputEl.form, loading: true, lock: true }
+          ],
+          phxEvent,
+          "change",
+          __spreadProps(__spreadValues({}, opts), { payload: maybePayload == null ? void 0 : maybePayload.payload })
+        );
       };
       let formData;
-      let meta = this.extractMeta(inputEl.form, {}, opts.value);
-      let serializeOpts = {};
+      const meta = this.extractMeta(inputEl.form, {}, opts.value);
+      const serializeOpts = {};
       if (inputEl instanceof HTMLButtonElement) {
         serializeOpts.submitter = inputEl;
       }
       if (inputEl.getAttribute(this.binding("change"))) {
-        formData = serializeForm(inputEl.form, serializeOpts, [inputEl.name]);
+        formData = this.serializeForm(inputEl.form, serializeOpts, [
+          inputEl.name
+        ]);
       } else {
-        formData = serializeForm(inputEl.form, serializeOpts);
+        formData = this.serializeForm(inputEl.form, serializeOpts);
       }
       if (dom_default.isUploadInput(inputEl) && inputEl.files && inputEl.files.length > 0) {
         LiveUploader.trackFiles(inputEl, Array.from(inputEl.files));
       }
       uploads = LiveUploader.serializeUploads(inputEl);
-      let event = {
+      const event = {
         type: "form",
         event: phxEvent,
         value: formData,
@@ -6453,196 +8179,394 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         uploads,
         cid
       };
-      this.pushWithReply(refGenerator, "event", event).then(({ resp }) => {
-        if (dom_default.isUploadInput(inputEl) && dom_default.isAutoUpload(inputEl)) {
-          ElementRef.onUnlock(inputEl, () => {
-            if (LiveUploader.filesAwaitingPreflight(inputEl).length > 0) {
-              let [ref, _els] = refGenerator();
-              this.undoRefs(ref, phxEvent, [inputEl.form]);
-              this.uploadFiles(inputEl.form, phxEvent, targetCtx, ref, cid, (_uploads) => {
-                callback && callback(resp);
-                this.triggerAwaitingSubmit(inputEl.form, phxEvent);
-                this.undoRefs(ref, phxEvent);
-              });
-            }
-          });
+      this.pushWithReply(refGenerator, "event", event).then((result) => {
+        if (result.type === "ok") {
+          if (dom_default.isUploadInput(inputEl) && dom_default.isAutoUpload(inputEl)) {
+            ElementRef.onUnlock(inputEl, () => {
+              if (LiveUploader.filesAwaitingPreflight(inputEl).length > 0) {
+                const [ref, _els] = refGenerator();
+                this.undoRefs(ref, phxEvent, [inputEl.form]);
+                this.uploadFiles(
+                  inputEl.form,
+                  phxEvent,
+                  targetCtx,
+                  (_uploads) => {
+                    callback && callback(result.resp);
+                    this.triggerAwaitingSubmit(inputEl.form);
+                    this.undoRefs(ref, phxEvent);
+                  },
+                  // the change event itself was delivered, so there is no
+                  // submit to report; only release the form
+                  () => this.undoRefs(ref, phxEvent)
+                );
+              }
+            });
+          } else {
+            callback && callback(result.resp);
+          }
         } else {
-          callback && callback(resp);
+          this.logError(
+            "event.input-push-failed",
+            "Failed to push input event",
+            {
+              error: result.error,
+              inputEl,
+              phxEvent
+            },
+            result.context
+          );
         }
-      }).catch((error) => logError("Failed to push input event", error));
+      });
     }
-    triggerAwaitingSubmit(formEl, phxEvent) {
-      let awaitingSubmit = this.getScheduledSubmit(formEl);
+    triggerAwaitingSubmit(formEl) {
+      const awaitingSubmit = this.getScheduledSubmit(formEl);
       if (awaitingSubmit) {
-        let [_el, _ref, _opts, callback] = awaitingSubmit;
-        this.cancelSubmit(formEl, phxEvent);
+        const [_el, _ref2, _opts, callback] = awaitingSubmit;
+        this.cancelSubmit(formEl);
         callback();
       }
     }
     getScheduledSubmit(formEl) {
-      return this.formSubmits.find(([el, _ref, _opts, _callback]) => el.isSameNode(formEl));
+      return this.formSubmits.find(
+        ([el, _ref2, _opts, _callback]) => el.isSameNode(formEl)
+      );
     }
-    scheduleSubmit(formEl, ref, opts, callback) {
+    scheduleSubmit(formEl, ref, opts, callback, phxEvent) {
       if (this.getScheduledSubmit(formEl)) {
         return true;
       }
-      this.formSubmits.push([formEl, ref, opts, callback]);
+      this.formSubmits.push([formEl, ref, opts, callback, phxEvent]);
     }
-    cancelSubmit(formEl, phxEvent) {
-      this.formSubmits = this.formSubmits.filter(([el, ref, _opts, _callback]) => {
-        if (el.isSameNode(formEl)) {
-          this.undoRefs(ref, phxEvent);
-          return false;
-        } else {
-          return true;
+    // a submit is intentionally dropped when its uploads cannot complete, but
+    // without a signal the click looks like a no-op to the developer, so we
+    // emit a debug diagnostic naming the uploads and why the submit was not sent
+    logBlockedSubmit(formEl, phxEvent, reason, inputs, scheduled = false) {
+      const uploads = inputs.map((input) => input.name);
+      const what = scheduled ? `scheduled ${phxEvent}` : phxEvent;
+      this.log(
+        "upload",
+        () => [
+          `${what} not sent (${reason}): ${uploads.join(", ")}`,
+          { reason, uploads }
+        ],
+        {
+          code: "upload.submit-blocked",
+          metadata: () => ({
+            event: phxEvent,
+            reason,
+            uploads,
+            scheduled,
+            formEl
+          })
         }
-      });
+      );
+    }
+    // cancels the submit scheduled while uploads were in progress, if any, and
+    // undoes its refs. `blocked` says why the submit is dropped for good; it is
+    // omitted when the scheduled submit is dequeued to be sent (see
+    // triggerAwaitingSubmit)
+    cancelSubmit(formEl, blocked) {
+      this.formSubmits = this.formSubmits.filter(
+        ([el, ref, _opts, _callback, phxEvent]) => {
+          if (el.isSameNode(formEl)) {
+            if (blocked) {
+              this.logBlockedSubmit(
+                formEl,
+                phxEvent,
+                blocked.reason,
+                blocked.inputs,
+                true
+              );
+            }
+            this.undoRefs(ref, phxEvent);
+            return false;
+          } else {
+            return true;
+          }
+        }
+      );
     }
     disableForm(formEl, phxEvent, opts = {}) {
-      let filterIgnored = (el) => {
-        let userIgnored = closestPhxBinding(el, `${this.binding(PHX_UPDATE)}=ignore`, el.form);
+      const filterIgnored = (el) => {
+        const userIgnored = closestPhxBinding(
+          el,
+          `${this.binding(PHX_UPDATE)}=ignore`,
+          el.form
+        );
         return !(userIgnored || closestPhxBinding(el, "data-phx-update=ignore", el.form));
       };
-      let filterDisables = (el) => {
+      const filterDisables = (el) => {
         return el.hasAttribute(this.binding(PHX_DISABLE_WITH));
       };
-      let filterButton = (el) => el.tagName == "BUTTON";
-      let filterInput = (el) => ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName);
-      let formElements = Array.from(formEl.elements);
-      let disables = formElements.filter(filterDisables);
-      let buttons = formElements.filter(filterButton).filter(filterIgnored);
-      let inputs = formElements.filter(filterInput).filter(filterIgnored);
+      const filterButton = (el) => el.tagName == "BUTTON";
+      const filterInput = (el) => ["INPUT", "TEXTAREA"].includes(el.tagName);
+      const formElements = Array.from(formEl.elements);
+      const disables = formElements.filter(filterDisables);
+      const buttons = formElements.filter(filterButton).filter(filterIgnored);
+      const inputs = formElements.filter(filterInput).filter(filterIgnored);
       buttons.forEach((button) => {
-        button.setAttribute(PHX_DISABLED, button.disabled);
+        button.setAttribute(PHX_DISABLED, button.disabled.toString());
         button.disabled = true;
       });
       inputs.forEach((input) => {
-        input.setAttribute(PHX_READONLY, input.readOnly);
+        input.setAttribute(PHX_READONLY, input.readOnly.toString());
         input.readOnly = true;
-        if (input.files) {
-          input.setAttribute(PHX_DISABLED, input.disabled);
+        if (input instanceof HTMLInputElement && input.files) {
+          input.setAttribute(PHX_DISABLED, input.disabled.toString());
           input.disabled = true;
         }
       });
-      let formEls = disables.concat(buttons).concat(inputs).map((el) => {
+      const formEls = disables.concat(buttons).concat(inputs).map((el) => {
         return { el, loading: true, lock: true };
       });
-      let els = [{ el: formEl, loading: true, lock: false }].concat(formEls).reverse();
+      const els = [
+        { el: formEl, loading: true, lock: false },
+        ...formEls
+      ].reverse();
       return this.putRef(els, phxEvent, "submit", opts);
     }
     pushFormSubmit(formEl, targetCtx, phxEvent, submitter, opts, onReply) {
-      let refGenerator = () => this.disableForm(formEl, phxEvent, __spreadProps(__spreadValues({}, opts), {
+      const refGenerator = (maybePayload) => this.disableForm(formEl, phxEvent, __spreadProps(__spreadValues({}, opts), {
         form: formEl,
+        payload: maybePayload == null ? void 0 : maybePayload.payload,
         submitter
       }));
       dom_default.putPrivate(formEl, "submitter", submitter);
-      let cid = this.targetComponentID(formEl, targetCtx);
-      if (LiveUploader.hasUploadsInProgress(formEl)) {
-        let [ref, _els] = refGenerator();
-        let push = () => this.pushFormSubmit(formEl, targetCtx, phxEvent, submitter, opts, onReply);
-        return this.scheduleSubmit(formEl, ref, opts, push);
+      const cid = this.targetComponentID(formEl, targetCtx);
+      const inputsWithErrors = LiveUploader.inputsWithUploadErrors(formEl);
+      if (inputsWithErrors.length > 0) {
+        this.logBlockedSubmit(formEl, phxEvent, "entry-errors", inputsWithErrors);
+        return this.cancelSubmit(formEl);
+      } else if (LiveUploader.hasUploadsInProgress(formEl)) {
+        const [ref, _els] = refGenerator();
+        const push = () => this.pushFormSubmit(
+          formEl,
+          targetCtx,
+          phxEvent,
+          submitter,
+          opts,
+          onReply
+        );
+        return this.scheduleSubmit(formEl, ref, opts, push, phxEvent);
       } else if (LiveUploader.inputsAwaitingPreflight(formEl).length > 0) {
-        let [ref, els] = refGenerator();
-        let proxyRefGen = () => [ref, els, opts];
-        this.uploadFiles(formEl, phxEvent, targetCtx, ref, cid, (_uploads) => {
-          if (LiveUploader.inputsAwaitingPreflight(formEl).length > 0) {
-            return this.undoRefs(ref, phxEvent);
-          }
-          let meta = this.extractMeta(formEl, {}, opts.value);
-          let formData = serializeForm(formEl, { submitter });
-          this.pushWithReply(proxyRefGen, "event", {
-            type: "form",
-            event: phxEvent,
-            value: formData,
-            meta,
-            cid
-          }).then(({ resp }) => onReply(resp)).catch((error) => logError("Failed to push form submit", error));
-        });
+        const [ref, els] = refGenerator();
+        const proxyRefGen = () => [ref, els, opts];
+        const onBlocked = (reason, inputs) => {
+          this.logBlockedSubmit(formEl, phxEvent, reason, inputs);
+          this.undoRefs(ref, phxEvent);
+        };
+        this.uploadFiles(
+          formEl,
+          phxEvent,
+          targetCtx,
+          (_uploads) => {
+            const awaitingPreflight = LiveUploader.inputsAwaitingPreflight(formEl);
+            if (awaitingPreflight.length > 0) {
+              return onBlocked("awaiting-preflight", awaitingPreflight);
+            }
+            const meta = this.extractMeta(formEl, {}, opts.value);
+            const formData = this.serializeForm(formEl, { submitter });
+            this.pushWithReply(proxyRefGen, "event", {
+              type: "form",
+              event: phxEvent,
+              value: formData,
+              meta,
+              cid
+            }).then((result) => {
+              if (result.type === "ok") {
+                onReply(result.resp);
+              } else {
+                this.logError(
+                  "event.submit-push-failed",
+                  "Failed to push form submit",
+                  {
+                    error: result.error,
+                    phxEvent,
+                    formEl
+                  },
+                  result.context
+                );
+              }
+            });
+          },
+          onBlocked
+        );
       } else if (!(formEl.hasAttribute(PHX_REF_SRC) && formEl.classList.contains("phx-submit-loading"))) {
-        let meta = this.extractMeta(formEl, {}, opts.value);
-        let formData = serializeForm(formEl, { submitter });
+        const meta = this.extractMeta(formEl, {}, opts.value);
+        const formData = this.serializeForm(formEl, { submitter });
         this.pushWithReply(refGenerator, "event", {
           type: "form",
           event: phxEvent,
           value: formData,
           meta,
           cid
-        }).then(({ resp }) => onReply(resp)).catch((error) => logError("Failed to push form submit", error));
-      }
-    }
-    uploadFiles(formEl, phxEvent, targetCtx, ref, cid, onComplete) {
-      let joinCountAtUpload = this.joinCount;
-      let inputEls = LiveUploader.activeFileInputs(formEl);
-      let numFileInputsInProgress = inputEls.length;
-      inputEls.forEach((inputEl) => {
-        let uploader = new LiveUploader(inputEl, this, () => {
-          numFileInputsInProgress--;
-          if (numFileInputsInProgress === 0) {
-            onComplete();
+        }).then((result) => {
+          if (result.type === "ok") {
+            onReply(result.resp);
+          } else {
+            this.logError(
+              "event.submit-push-failed",
+              "Failed to push form submit",
+              {
+                error: result.error,
+                phxEvent,
+                formEl
+              },
+              result.context
+            );
           }
         });
-        let entries2 = uploader.entries().map((entry) => entry.toPreflightPayload());
-        if (entries2.length === 0) {
-          numFileInputsInProgress--;
+      }
+    }
+    // onComplete is called once the uploads of every input are done; onBlocked
+    // is called instead when a preflight was rejected or failed, or an upload
+    // failed, with the reason and the inputs involved. The caller is responsible
+    // for releasing the form. When inputs are blocked for different reasons, the
+    // first reason seen is reported with its inputs; the others have their own
+    // logs.
+    uploadFiles(formEl, phxEvent, targetCtx, onComplete, onBlocked) {
+      const joinCountAtUpload = this.joinCount;
+      const inputEls = LiveUploader.activeFileInputs(formEl);
+      let numFileInputsInProgress = inputEls.length;
+      const blocked = [];
+      const inputBlocked = (reason, inputEl) => {
+        const group = blocked.find((b2) => b2.reason === reason);
+        if (group) {
+          group.inputs.push(inputEl);
+        } else {
+          blocked.push({ reason, inputs: [inputEl] });
+        }
+      };
+      const inputDone = () => {
+        numFileInputsInProgress--;
+        if (numFileInputsInProgress > 0) {
           return;
         }
-        let payload = {
+        if (blocked.length > 0) {
+          this.cancelSubmit(formEl, blocked[0]);
+          onBlocked(blocked[0].reason, blocked[0].inputs);
+        } else {
+          onComplete();
+        }
+      };
+      inputEls.forEach((inputEl) => {
+        const uploader = new LiveUploader(inputEl, this, () => {
+          this.activeUploaders.delete(uploader);
+          if (uploader.entries().some((entry) => entry.isErrored())) {
+            inputBlocked("upload-failed", inputEl);
+          }
+          inputDone();
+        });
+        this.activeUploaders.add(uploader);
+        const entries2 = uploader.entries().map((entry) => entry.toPreflightPayload());
+        if (entries2.length === 0) {
+          this.activeUploaders.delete(uploader);
+          inputDone();
+          return;
+        }
+        const payload = {
           ref: inputEl.getAttribute(PHX_UPLOAD_REF),
           entries: entries2,
           cid: this.targetComponentID(inputEl.form, targetCtx)
         };
-        this.log("upload", () => ["sending preflight request", payload]);
-        this.pushWithReply(null, "allow_upload", payload).then(({ resp }) => {
-          this.log("upload", () => ["got preflight response", resp]);
-          uploader.entries().forEach((entry) => {
-            if (resp.entries && !resp.entries[entry.ref]) {
-              this.handleFailedEntryPreflight(entry.ref, "failed preflight", uploader);
-            }
-          });
-          if (resp.error || Object.keys(resp.entries).length === 0) {
-            this.undoRefs(ref, phxEvent);
-            let errors = resp.error || [];
-            errors.map(([entry_ref, reason]) => {
-              this.handleFailedEntryPreflight(entry_ref, reason, uploader);
+        this.log("upload", () => ["sending preflight request", payload], {
+          code: "upload.preflight-request",
+          metadata: () => ({ payload })
+        });
+        this.pushWithReply(null, "allow_upload", payload).then((result) => {
+          if (result.type === "ok") {
+            this.log("upload", () => ["got preflight response", result.resp], {
+              code: "upload.preflight-response",
+              metadata: () => ({ response: result.resp })
             });
-          } else {
-            let onError = (callback) => {
-              this.channel.onError(() => {
-                if (this.joinCount === joinCountAtUpload) {
-                  callback();
-                }
+            uploader.entries().forEach((entry) => {
+              if (result.resp.entries && !result.resp.entries[entry.ref]) {
+                this.handleFailedEntryPreflight(
+                  entry.ref,
+                  "failed preflight",
+                  uploader
+                );
+              }
+            });
+            if (result.resp.error || Object.keys(result.resp.entries).length === 0) {
+              const errors = result.resp.error || [];
+              errors.map(([entry_ref, reason]) => {
+                this.handleFailedEntryPreflight(entry_ref, reason, uploader);
               });
-            };
-            uploader.initAdapterUpload(resp, onError, this.liveSocket);
+              this.activeUploaders.delete(uploader);
+              inputBlocked("preflight-rejected", inputEl);
+              inputDone();
+            } else {
+              const onError = (callback) => {
+                this.channel.onError(() => {
+                  if (this.joinCount === joinCountAtUpload) {
+                    callback();
+                  }
+                });
+              };
+              uploader.initAdapterUpload(result.resp, onError, this.liveSocket);
+            }
+          } else {
+            uploader.cancel();
+            this.activeUploaders.delete(uploader);
+            this.logError(
+              "upload.push-failed",
+              "Failed to push upload",
+              {
+                error: result.error,
+                phxEvent,
+                formEl
+              },
+              result.context
+            );
+            inputBlocked("preflight-failed", inputEl);
+            inputDone();
           }
-        }).catch((error) => logError("Failed to push upload", error));
+        });
       });
     }
     handleFailedEntryPreflight(uploadRef, reason, uploader) {
       if (uploader.isAutoUpload()) {
-        let entry = uploader.entries().find((entry2) => entry2.ref === uploadRef.toString());
+        const entry = uploader.entries().find((entry2) => entry2.ref === uploadRef.toString());
         if (entry) {
           entry.cancel();
         }
       } else {
         uploader.entries().map((entry) => entry.cancel());
       }
-      this.log("upload", () => [`error for entry ${uploadRef}`, reason]);
+      this.log("upload", () => [`error for entry ${uploadRef}`, reason], {
+        code: "upload.preflight-rejected",
+        metadata: () => ({ uploadRef, reason })
+      });
     }
     dispatchUploads(targetCtx, name, filesOrBlobs) {
-      let targetElement = this.targetCtxElement(targetCtx) || this.el;
-      let inputs = dom_default.findUploadInputs(targetElement).filter((el) => el.name === name);
+      const targetElement = this.targetCtxElement(targetCtx) || this.el;
+      const inputs = dom_default.findUploadInputs(targetElement).filter(
+        (el) => el.name === name
+      );
       if (inputs.length === 0) {
-        logError(`no live file inputs found matching the name "${name}"`);
+        this.logError(
+          "upload.input-not-found",
+          `no live file inputs found matching the name "${name}"`,
+          { name },
+          { attribution: "app" }
+        );
       } else if (inputs.length > 1) {
-        logError(`duplicate live file inputs found matching the name "${name}"`);
+        this.logError(
+          "upload.duplicate-input",
+          `duplicate live file inputs found matching the name "${name}"`,
+          { name, inputs },
+          { attribution: "app" }
+        );
       } else {
-        dom_default.dispatchEvent(inputs[0], PHX_TRACK_UPLOADS, { detail: { files: filesOrBlobs } });
+        dom_default.dispatchEvent(inputs[0], PHX_TRACK_UPLOADS, {
+          detail: { files: filesOrBlobs }
+        });
       }
     }
     targetCtxElement(targetCtx) {
       if (isCid(targetCtx)) {
-        let [target] = dom_default.findComponentNodeList(this.el, targetCtx);
+        const target = dom_default.findComponent(this.id, targetCtx);
         return target;
       } else if (targetCtx) {
         return targetCtx;
@@ -6654,43 +8578,62 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       const phxChange = this.binding("change");
       const phxTarget = newForm.getAttribute(this.binding("target")) || newForm;
       const phxEvent = newForm.getAttribute(this.binding(PHX_AUTO_RECOVER)) || newForm.getAttribute(this.binding("change"));
-      const inputs = Array.from(oldForm.elements).filter((el) => dom_default.isFormInput(el) && el.name && !el.hasAttribute(phxChange));
+      const inputs = Array.from(oldForm.elements).filter(
+        (el) => dom_default.isFormAssociated(el) && el.name && !el.hasAttribute(phxChange)
+      );
       if (inputs.length === 0) {
         callback();
         return;
       }
-      inputs.forEach((input2) => input2.hasAttribute(PHX_UPLOAD_REF) && LiveUploader.clearFiles(input2));
-      let input = inputs.find((el) => el.type !== "hidden") || inputs[0];
+      inputs.forEach(
+        (input2) => input2.hasAttribute(PHX_UPLOAD_REF) && LiveUploader.clearFiles(input2)
+      );
+      const input = inputs.find((el) => el.type !== "hidden") || inputs[0];
       let pending = 0;
-      this.withinTargets(phxTarget, (targetView, targetCtx) => {
-        const cid = this.targetComponentID(newForm, targetCtx);
-        pending++;
-        let e = new CustomEvent("phx:form-recovery", { detail: { sourceElement: oldForm } });
-        js_default.exec(e, "change", phxEvent, this, input, ["push", {
-          _target: input.name,
-          targetView,
-          targetCtx,
-          newCid: cid,
-          callback: () => {
-            pending--;
-            if (pending === 0) {
-              callback();
+      this.withinTargets(
+        phxTarget,
+        (targetView, targetCtx) => {
+          const cid = this.targetComponentID(newForm, targetCtx);
+          pending++;
+          let e = new CustomEvent("phx:form-recovery", {
+            detail: { sourceElement: oldForm }
+          });
+          js_default.exec(e, "change", phxEvent, this, input, [
+            "push",
+            {
+              _target: input.name,
+              targetView,
+              targetCtx,
+              newCid: cid,
+              callback: () => {
+                pending--;
+                if (pending === 0) {
+                  callback();
+                }
+              }
             }
-          }
-        }]);
-      }, templateDom, templateDom);
+          ]);
+        },
+        templateDom
+      );
     }
     pushLinkPatch(e, href, targetEl, callback) {
-      let linkRef = this.liveSocket.setPendingLink(href);
-      let loading = e.isTrusted && e.type !== "popstate";
-      let refGen = targetEl ? () => this.putRef([{ el: targetEl, loading, lock: true }], null, "click") : null;
-      let fallback = () => this.liveSocket.redirect(window.location.href);
-      let url = href.startsWith("/") ? `${location.protocol}//${location.host}${href}` : href;
-      this.pushWithReply(refGen, "live_patch", { url }).then(
-        ({ resp }) => {
+      href = resolveURL(href);
+      const linkRef = this.liveSocket.setPendingLink(href);
+      const loading = e.isTrusted && e.type !== "popstate";
+      const refGen = targetEl ? () => this.putRef(
+        [{ el: targetEl, loading, lock: true }],
+        null,
+        "click"
+      ) : null;
+      const fallback = () => this.liveSocket.redirect(window.location.href, null, null);
+      this.pushWithReply(refGen, "live_patch", { url: href }).then((result) => {
+        if (result.type === "ok") {
           this.liveSocket.requestDOMUpdate(() => {
-            if (resp.link_redirect) {
+            if (result.resp.link_redirect) {
               this.liveSocket.replaceMain(href, null, callback, linkRef);
+            } else if (result.resp.redirect) {
+              return;
             } else {
               if (this.liveSocket.commitPendingLink(linkRef)) {
                 this.href = href;
@@ -6699,22 +8642,41 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
               callback && callback(linkRef);
             }
           });
-        },
-        ({ error: _error, timeout: _timeout }) => fallback()
-      );
+        } else {
+          fallback();
+        }
+      });
     }
     getFormsForRecovery() {
       if (this.joinCount === 0) {
         return {};
       }
-      let phxChange = this.binding("change");
-      return dom_default.all(this.el, `form[${phxChange}]`).filter((form) => form.id).filter((form) => form.elements.length > 0).filter((form) => form.getAttribute(this.binding(PHX_AUTO_RECOVER)) !== "ignore").map((form) => {
-        const clonedForm = form.cloneNode(false);
-        dom_default.copyPrivates(clonedForm, form);
-        Array.from(form.elements).forEach((el) => {
+      const phxChange = this.binding("change");
+      return dom_default.all(
+        document,
+        `#${CSS.escape(this.id)} form[${phxChange}], [${PHX_TELEPORTED_REF}="${CSS.escape(this.id)}"] form[${phxChange}]`
+      ).filter((form) => form instanceof HTMLFormElement).filter((form) => form.id).filter((form) => form.elements.length > 0).filter(
+        (form) => form.getAttribute(this.binding(PHX_AUTO_RECOVER)) !== "ignore"
+      ).map((form) => {
+        const clonedForm = form.cloneNode(true);
+        index_default(clonedForm, form, {
+          onBeforeElUpdated: (fromEl, toEl) => {
+            dom_default.copyPrivates(fromEl, toEl);
+            if (fromEl.getAttribute("form") === form.id && fromEl.parentNode) {
+              fromEl.parentNode.removeChild(fromEl);
+              return false;
+            }
+            return true;
+          }
+        });
+        const externalElements = document.querySelectorAll(
+          `[form="${CSS.escape(form.id)}"]`
+        );
+        Array.from(externalElements).forEach((el) => {
           const clonedEl = el.cloneNode(true);
-          morphdom_esm_default(clonedEl, el);
+          index_default(clonedEl, el);
           dom_default.copyPrivates(clonedEl, el);
+          clonedEl.removeAttribute("form");
           clonedForm.appendChild(clonedEl);
         });
         return clonedForm;
@@ -6725,33 +8687,55 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     }
     maybePushComponentsDestroyed(destroyedCIDs) {
       let willDestroyCIDs = destroyedCIDs.filter((cid) => {
-        return dom_default.findComponentNodeList(this.el, cid).length === 0;
+        return dom_default.findComponent(this.id, cid) === null;
       });
+      const onError = (result, cids) => {
+        if (!this.isDestroyed()) {
+          this.logError(
+            "component.destroy-push-failed",
+            "Failed to push components destroyed",
+            { error: result.error, cids },
+            result.context
+          );
+        }
+      };
       if (willDestroyCIDs.length > 0) {
         willDestroyCIDs.forEach((cid) => this.rendered.resetRender(cid));
-        this.pushWithReply(null, "cids_will_destroy", { cids: willDestroyCIDs }).then(() => {
-          this.liveSocket.requestDOMUpdate(() => {
-            let completelyDestroyCIDs = willDestroyCIDs.filter((cid) => {
-              return dom_default.findComponentNodeList(this.el, cid).length === 0;
+        this.pushWithReply(null, "cids_will_destroy", {
+          cids: willDestroyCIDs
+        }).then((result) => {
+          if (result.type === "ok") {
+            this.liveSocket.requestDOMUpdate(() => {
+              let completelyDestroyCIDs = willDestroyCIDs.filter((cid) => {
+                return dom_default.findComponent(this.id, cid) === null;
+              });
+              if (completelyDestroyCIDs.length > 0) {
+                this.pushWithReply(null, "cids_destroyed", {
+                  cids: completelyDestroyCIDs
+                }).then((result2) => {
+                  if (result2.type === "ok") {
+                    this.rendered.pruneCIDs(result2.resp.cids);
+                  } else {
+                    onError(result2, completelyDestroyCIDs);
+                  }
+                });
+              }
             });
-            if (completelyDestroyCIDs.length > 0) {
-              this.pushWithReply(null, "cids_destroyed", { cids: completelyDestroyCIDs }).then(({ resp }) => {
-                this.rendered.pruneCIDs(resp.cids);
-              }).catch((error) => logError("Failed to push components destroyed", error));
-            }
-          });
-        }).catch((error) => logError("Failed to push components destroyed", error));
+          } else {
+            onError(result, willDestroyCIDs);
+          }
+        });
       }
     }
     ownsElement(el) {
-      let parentViewEl = el.closest(PHX_VIEW_SELECTOR);
+      let parentViewEl = dom_default.closestViewEl(el);
       return el.getAttribute(PHX_PARENT_ID) === this.id || parentViewEl && parentViewEl.id === this.id || !parentViewEl && this.isDead;
     }
     submitForm(form, targetCtx, phxEvent, submitter, opts = {}) {
       dom_default.putPrivate(form, PHX_HAS_SUBMITTED, true);
       const inputs = Array.from(form.elements);
       inputs.forEach((input) => dom_default.putPrivate(input, PHX_HAS_SUBMITTED, true));
-      this.liveSocket.blurActiveElement(this);
+      this.liveSocket.blurActiveElement();
       this.pushFormSubmit(form, targetCtx, phxEvent, submitter, opts, () => {
         this.liveSocket.restorePreviouslyActiveFocus();
       });
@@ -6759,10 +8743,33 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     binding(kind) {
       return this.liveSocket.binding(kind);
     }
+    // phx-portal
+    pushPortalElementId(id) {
+      this.portalElementIds.add(id);
+    }
+    dropPortalElementId(id) {
+      this.portalElementIds.delete(id);
+    }
+    destroyPortalElements() {
+      if (!this.liveSocket.unloaded) {
+        this.portalElementIds.forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.remove();
+          }
+        });
+      }
+    }
   };
+  var BUFFERS = Object.freeze({ RenderingBuffer, ReportingBuffer });
   var LiveSocket = class {
+    /**
+     * Creates a new LiveSocket instance.
+     */
     constructor(url, phxSocket, opts = {}) {
+      var _a2;
       this.unloaded = false;
+      this.buffers = BUFFERS;
       if (!phxSocket || phxSocket.constructor.name === "Object") {
         throw new Error(`
       a phoenix Socket must be provided as the second argument to the LiveSocket constructor. For example:
@@ -6774,12 +8781,10 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       }
       this.socket = new phxSocket(url, opts);
       this.bindingPrefix = opts.bindingPrefix || BINDING_PREFIX;
-      this.opts = opts;
       this.params = closure2(opts.params || {});
       this.viewLogger = opts.viewLogger;
       this.metadataCallbacks = opts.metadata || {};
       this.defaults = Object.assign(clone(DEFAULTS), opts.defaults || {});
-      this.activeElement = null;
       this.prevActive = null;
       this.silenced = false;
       this.main = null;
@@ -6792,6 +8797,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       this.currentLocation = clone(window.location);
       this.hooks = opts.hooks || {};
       this.uploaders = opts.uploaders || {};
+      this.RenderingBuffer = RenderingBuffer;
       this.loaderTimeout = opts.loaderTimeout || LOADER_TIMEOUT;
       this.disconnectedTimeout = opts.disconnectedTimeout || DISCONNECTED_TIMEOUT;
       this.reloadWithJitterTimer = null;
@@ -6803,6 +8809,8 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       this.sessionStorage = opts.sessionStorage || window.sessionStorage;
       this.boundTopLevelEvents = false;
       this.boundEventNames = /* @__PURE__ */ new Set();
+      this.blockPhxChangeWhileComposing = opts.blockPhxChangeWhileComposing || false;
+      this.cascadePhxRemoveOnNavigation = (_a2 = opts.cascadePhxRemoveOnNavigation) != null ? _a2 : true;
       this.serverCloseRef = null;
       this.domCallbacks = Object.assign(
         {
@@ -6815,7 +8823,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         opts.dom || {}
       );
       this.transitions = new TransitionSet();
-      this.currentHistoryPosition = parseInt(this.sessionStorage.getItem(PHX_LV_HISTORY_POSITION)) || 0;
+      this.currentHistoryPosition = parseInt(this.sessionStorage.getItem(PHX_LV_HISTORY_POSITION) || "0") || 0;
       window.addEventListener("pagehide", (_e2) => {
         this.unloaded = true;
       });
@@ -6826,50 +8834,124 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       });
     }
     // public
+    /**
+     * Returns the version of the LiveView client.
+     */
     version() {
-      return "1.0.18";
+      return "1.2.15";
     }
+    /**
+     * Returns true if profiling is enabled. See {@link enableProfiling} and {@link disableProfiling}.
+     */
     isProfileEnabled() {
       return this.sessionStorage.getItem(PHX_LV_PROFILE) === "true";
     }
+    /**
+     * Installs a rendered buffer: what the renderer writes rendered HTML through.
+     *
+     * A buffer can observe or annotate the output — for example to mark which
+     * HEEx function components re-rendered, for a debugging overlay. See
+     * {@link RenderingBuffer} for the protocol a buffer implements.
+     *
+     * It applies to views that are already mounted as well as to views that join
+     * later, and nothing is re-rendered to install it: it sees each part of the
+     * page the next time a patch renders that part, so a buffer that annotates
+     * the output leaves whatever is already in the DOM untouched until then.
+     *
+     *     const previous = liveSocket.attachDebugBuffer(MyBuffer)
+     *
+     * @param bufferClass - a class extending {@link RenderingBuffer}.
+     * @returns The class installed until now, to restore it with.
+     *
+     * @internal
+     */
+    attachDebugBuffer(bufferClass) {
+      const current = this.RenderingBuffer;
+      this.RenderingBuffer = bufferClass;
+      return current;
+    }
+    /**
+     * Returns true if debugging is enabled. See {@link enableDebug} and {@link disableDebug}.
+     */
     isDebugEnabled() {
       return this.sessionStorage.getItem(PHX_LV_DEBUG) === "true";
     }
+    /**
+     * Returns true if debugging is disabled. See {@link enableDebug} and {@link disableDebug}.
+     */
     isDebugDisabled() {
       return this.sessionStorage.getItem(PHX_LV_DEBUG) === "false";
     }
+    /**
+     * Enables debugging.
+     *
+     * When debugging is enabled, the LiveView client will log debug information to the console.
+     * See [Debugging client events](https://phoenix-live-view.hexdocs.pm/js-interop.html#debugging-client-events) for more information.
+     */
     enableDebug() {
       this.sessionStorage.setItem(PHX_LV_DEBUG, "true");
     }
+    /**
+     * Enables profiling.
+     *
+     * When profiling is enabled, the LiveView client will log profiling information to the console.
+     */
     enableProfiling() {
       this.sessionStorage.setItem(PHX_LV_PROFILE, "true");
     }
+    /**
+     * Disables debugging.
+     */
     disableDebug() {
       this.sessionStorage.setItem(PHX_LV_DEBUG, "false");
     }
+    /**
+     * Disables profiling.
+     */
     disableProfiling() {
       this.sessionStorage.removeItem(PHX_LV_PROFILE);
     }
+    /**
+     * Enables latency simulation.
+     *
+     * When latency simulation is enabled, the LiveView client will add a delay to requests and responses from the server.
+     * See [Simulating Latency](https://phoenix-live-view.hexdocs.pm/js-interop.html#simulating-latency) for more information.
+     */
     enableLatencySim(upperBoundMs) {
       this.enableDebug();
-      console.log("latency simulator enabled for the duration of this browser session. Call disableLatencySim() to disable");
-      this.sessionStorage.setItem(PHX_LV_LATENCY_SIM, upperBoundMs);
+      console.log(
+        "latency simulator enabled for the duration of this browser session. Call disableLatencySim() to disable"
+      );
+      this.sessionStorage.setItem(PHX_LV_LATENCY_SIM, upperBoundMs.toString());
     }
+    /**
+     * Disables latency simulation.
+     */
     disableLatencySim() {
       this.sessionStorage.removeItem(PHX_LV_LATENCY_SIM);
     }
+    /**
+     * Returns the current latency simulation upper bound.
+     */
     getLatencySim() {
-      let str = this.sessionStorage.getItem(PHX_LV_LATENCY_SIM);
+      const str = this.sessionStorage.getItem(PHX_LV_LATENCY_SIM);
       return str ? parseInt(str) : null;
     }
+    /**
+     * Returns the Phoenix Socket instance.
+     */
     getSocket() {
       return this.socket;
     }
+    /**
+     * Connects to the LiveView server.
+     */
     connect() {
-      if (window.location.hostname === "localhost" && !this.isDebugDisabled()) {
+      const host = window.location.hostname.toLowerCase();
+      if ((host === "localhost" || host.endsWith(".localhost")) && !this.isDebugDisabled()) {
         this.enableDebug();
       }
-      let doConnect = () => {
+      const doConnect = () => {
         this.resetReloadStatus();
         if (this.joinRootViews()) {
           this.bindTopLevelEvents();
@@ -6887,72 +8969,114 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         document.addEventListener("DOMContentLoaded", () => doConnect());
       }
     }
+    /**
+     * Disconnects from the LiveView server.
+     */
     disconnect(callback) {
-      clearTimeout(this.reloadWithJitterTimer);
+      this.reloadWithJitterTimer != null && clearTimeout(this.reloadWithJitterTimer);
       if (this.serverCloseRef) {
-        this.socket.off(this.serverCloseRef);
+        this.socket.off([this.serverCloseRef]);
         this.serverCloseRef = null;
       }
       this.socket.disconnect(callback);
     }
+    /**
+     * Can be used to replace the transport used by the underlying Phoenix Socket.
+     */
     replaceTransport(transport) {
-      clearTimeout(this.reloadWithJitterTimer);
+      this.reloadWithJitterTimer != null && clearTimeout(this.reloadWithJitterTimer);
       this.socket.replaceTransport(transport);
       this.connect();
     }
+    /**
+     * Executes an encoded JS command, targeting the given element.
+     *
+     * See [`Phoenix.LiveView.JS`](https://phoenix-live-view.hexdocs.pm/Phoenix.LiveView.JS.html) for more information.
+     */
     execJS(el, encodedJS, eventType = null) {
-      let e = new CustomEvent("phx:exec", { detail: { sourceElement: el } });
+      const e = new CustomEvent("phx:exec", { detail: { sourceElement: el } });
       this.owner(el, (view) => js_default.exec(e, eventType, encodedJS, view, el));
     }
-    // private
-    execJSHookPush(el, phxEvent, data, callback) {
-      this.withinOwners(el, (view) => {
-        let e = new CustomEvent("phx:exec", { detail: { sourceElement: el } });
-        js_default.exec(e, "hook", phxEvent, view, el, ["push", { data, callback }]);
-      });
+    /**
+     * Returns an object with methods to manipulate the DOM and execute JavaScript.
+     * The applied changes integrate with server DOM patching.
+     *
+     * See [JavaScript interoperability](https://phoenix-live-view.hexdocs.pm/js-interop.html) for more information.
+     */
+    js() {
+      return js_commands_default(this, "js");
     }
+    // private
+    /** @internal */
     unload() {
       if (this.unloaded) {
         return;
       }
       if (this.main && this.isConnected()) {
-        this.log(this.main, "socket", () => ["disconnect for page nav"]);
+        this.log(this.main, "socket", () => ["disconnect for page nav"], {
+          code: "socket.page-navigation-disconnect"
+        });
       }
       this.unloaded = true;
       this.destroyAllViews();
       this.disconnect();
     }
+    /** @internal */
     triggerDOM(kind, args) {
       this.domCallbacks[kind](...args);
     }
+    /** @internal */
     time(name, func) {
       if (!this.isProfileEnabled() || !console.time) {
         return func();
       }
       console.time(name);
-      let result = func();
+      const result = func();
       console.timeEnd(name);
       return result;
     }
-    log(view, kind, msgCallback) {
+    /** @internal */
+    log(view, kind, msgCallback, diagnostic) {
+      var _a2, _b;
+      const debugEnabled = this.isDebugEnabled();
+      const level = (_a2 = diagnostic == null ? void 0 : diagnostic.level) != null ? _a2 : "debug";
+      const emitDiagnostic = !!diagnostic && (level !== "debug" || debugEnabled);
+      if (!this.viewLogger && !debugEnabled && !emitDiagnostic) {
+        return;
+      }
+      const [message, obj] = msgCallback();
       if (this.viewLogger) {
-        let [msg, obj] = msgCallback();
-        this.viewLogger(view, kind, msg, obj);
-      } else if (this.isDebugEnabled()) {
-        let [msg, obj] = msgCallback();
-        debug(view, kind, msg, obj);
+        this.viewLogger(view, kind, message, obj);
+      } else if (debugEnabled) {
+        debug(view, kind, message, obj);
+      }
+      if (emitDiagnostic && diagnostic) {
+        dispatchDiagnostic(__spreadValues({
+          level,
+          code: diagnostic.code,
+          message,
+          viewId: view.id,
+          metadata: (_b = diagnostic.metadata) == null ? void 0 : _b.call(diagnostic)
+        }, diagnostic.context || { attribution: "unknown" }));
       }
     }
+    /** @internal */
     requestDOMUpdate(callback) {
       this.transitions.after(callback);
     }
+    /** @internal */
+    asyncTransition(promise) {
+      this.transitions.addAsyncTransition(promise);
+    }
+    /** @internal */
     transition(time, onStart, onDone = function() {
     }) {
       this.transitions.addTransition(time, onStart, onDone);
     }
+    /** @internal */
     onChannel(channel, event, cb) {
       channel.on(event, (data) => {
-        let latency = this.getLatencySim();
+        const latency = this.getLatencySim();
         if (!latency) {
           cb(data);
         } else {
@@ -6960,13 +9084,20 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         }
       });
     }
+    /** @internal */
     reloadWithJitter(view, log) {
-      clearTimeout(this.reloadWithJitterTimer);
+      this.reloadWithJitterTimer != null && clearTimeout(this.reloadWithJitterTimer);
       this.disconnect();
-      let minMs = this.reloadJitterMin;
-      let maxMs = this.reloadJitterMax;
+      const minMs = this.reloadJitterMin;
+      const maxMs = this.reloadJitterMax;
       let afterMs = Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs;
-      let tries = browser_default.updateLocal(this.localStorage, window.location.pathname, CONSECUTIVE_RELOADS, 0, (count) => count + 1);
+      const tries = browser_default.updateLocal(
+        this.localStorage,
+        window.location.pathname,
+        CONSECUTIVE_RELOADS,
+        0,
+        (count) => count + 1
+      );
       if (tries >= this.maxReloads) {
         afterMs = this.failsafeJitter;
       }
@@ -6975,39 +9106,104 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
           return;
         }
         view.destroy();
-        log ? log() : this.log(view, "join", () => [`encountered ${tries} consecutive reloads`]);
+        log ? log() : this.log(
+          view,
+          "join",
+          () => [`encountered ${tries} consecutive reloads`],
+          {
+            code: "view.reload-attempts",
+            metadata: () => ({ tries })
+          }
+        );
         if (tries >= this.maxReloads) {
-          this.log(view, "join", () => [`exceeded ${this.maxReloads} consecutive reloads. Entering failsafe mode`]);
+          this.log(
+            view,
+            "join",
+            () => [
+              `exceeded ${this.maxReloads} consecutive reloads. Entering failsafe mode`
+            ],
+            {
+              code: "view.reload-failsafe",
+              level: "error",
+              metadata: () => ({ tries, maxReloads: this.maxReloads })
+            }
+          );
         }
-        if (this.hasPendingLink()) {
-          window.location = this.pendingLink;
+        if (this.pendingLink !== null) {
+          window.location.href = this.pendingLink;
         } else {
           window.location.reload();
         }
       }, afterMs);
     }
-    getHookCallbacks(name) {
-      return name && name.startsWith("Phoenix.") ? hooks_default[name.split(".")[1]] : this.hooks[name];
+    /** @internal */
+    getHookDefinition(name) {
+      if (!name) {
+        return;
+      }
+      return this.maybeInternalHook(name) || this.hooks[name] || this.maybeRuntimeHook(name);
     }
+    /** @internal */
+    maybeInternalHook(name) {
+      return name && name.startsWith("Phoenix.") && hooks_default[name.split(".")[1]];
+    }
+    /** @internal */
+    maybeRuntimeHook(name) {
+      const runtimeHook = document.querySelector(
+        `script[${PHX_RUNTIME_HOOK}="${CSS.escape(name)}"]`
+      );
+      if (!runtimeHook) {
+        return;
+      }
+      let callbacks = window[`phx_hook_${name}`];
+      if (!callbacks || typeof callbacks !== "function") {
+        logError(
+          "hook.runtime-not-function",
+          "a runtime hook must be a function",
+          {
+            runtimeHook,
+            name
+          },
+          { attribution: "app" }
+        );
+        return;
+      }
+      const hookDefiniton = callbacks();
+      if (hookDefiniton && (typeof hookDefiniton === "object" || typeof hookDefiniton === "function")) {
+        return hookDefiniton;
+      }
+      logError(
+        "hook.runtime-invalid-return",
+        "runtime hook must return an object with hook callbacks or an instance of ViewHook",
+        { runtimeHook, name },
+        { attribution: "app" }
+      );
+    }
+    /** @internal */
     isUnloaded() {
       return this.unloaded;
     }
+    /** @internal */
     isConnected() {
       return this.socket.isConnected();
     }
+    /** @internal */
     getBindingPrefix() {
       return this.bindingPrefix;
     }
+    /** @internal */
     binding(kind) {
       return `${this.getBindingPrefix()}${kind}`;
     }
+    /** @internal */
     channel(topic, params) {
       return this.socket.channel(topic, params);
     }
+    /** @internal */
     joinDeadView() {
-      let body = document.body;
+      const body = document.body;
       if (body && !this.isPhxView(body) && !this.isPhxView(document.firstElementChild)) {
-        let view = this.newRootView(body);
+        const view = this.newRootView(body);
         view.setHref(this.getHref());
         view.joinDead();
         if (!this.main) {
@@ -7020,23 +9216,29 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         });
       }
     }
+    /** @internal */
     joinRootViews() {
       let rootsFound = false;
-      dom_default.all(document, `${PHX_VIEW_SELECTOR}:not([${PHX_PARENT_ID}])`, (rootEl) => {
-        if (!this.getRootById(rootEl.id)) {
-          let view = this.newRootView(rootEl);
-          if (!dom_default.isPhxSticky(rootEl)) {
-            view.setHref(this.getHref());
+      dom_default.all(
+        document,
+        `${PHX_VIEW_SELECTOR}:not([${PHX_PARENT_ID}])`,
+        (rootEl) => {
+          if (!this.getRootById(rootEl.id)) {
+            const view = this.newRootView(rootEl);
+            if (!dom_default.isPhxSticky(rootEl)) {
+              view.setHref(this.getHref());
+            }
+            view.join();
+            if (rootEl.hasAttribute(PHX_MAIN)) {
+              this.main = view;
+            }
           }
-          view.join();
-          if (rootEl.hasAttribute(PHX_MAIN)) {
-            this.main = view;
-          }
+          rootsFound = true;
         }
-        rootsFound = true;
-      });
+      );
       return rootsFound;
     }
+    /** @internal */
     redirect(to, flash, reloadToken) {
       if (reloadToken) {
         browser_default.setCookie(PHX_RELOAD_STATUS, reloadToken, 60);
@@ -7044,21 +9246,33 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       this.unload();
       browser_default.redirect(to, flash);
     }
+    /** @internal */
     replaceMain(href, flash, callback = null, linkRef = this.setPendingLink(href)) {
+      if (!this.main) {
+        return;
+      }
       const liveReferer = this.currentLocation.href;
       this.outgoingMainEl = this.outgoingMainEl || this.main.el;
       const stickies = dom_default.findPhxSticky(document) || [];
-      const removeEls = dom_default.all(this.outgoingMainEl, `[${this.binding("remove")}]`).filter((el) => !dom_default.isChildOfAny(el, stickies));
+      const removeEls = this.phxRemoveElementsForNavigation(
+        this.outgoingMainEl,
+        stickies
+      );
       const newMainEl = dom_default.cloneNode(this.outgoingMainEl, "");
-      this.main.showLoader(this.loaderTimeout);
-      this.main.destroy();
+      const oldMainView = this.main;
+      oldMainView.showLoader(this.loaderTimeout);
+      oldMainView.destroy();
       this.main = this.newRootView(newMainEl, flash, liveReferer);
       this.main.setRedirect(href);
-      this.transitionRemoves(removeEls);
+      this.transitionRemoves(removeEls, oldMainView);
       this.main.join((joinCount, onDone) => {
         if (joinCount === 1 && this.commitPendingLink(linkRef)) {
           this.requestDOMUpdate(() => {
-            removeEls.forEach((el) => el.remove());
+            removeEls.forEach((el) => {
+              if (!el.isSameNode(this.outgoingMainEl)) {
+                el.remove();
+              }
+            });
             stickies.forEach((el) => newMainEl.appendChild(el));
             this.outgoingMainEl.replaceWith(newMainEl);
             this.outgoingMainEl = null;
@@ -7068,64 +9282,87 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         }
       });
     }
-    transitionRemoves(elements, callback) {
-      let removeAttr = this.binding("remove");
-      let silenceEvents = (e) => {
+    phxRemoveElementsForNavigation(mainEl, stickies = dom_default.findPhxSticky(document) || []) {
+      const removeSelector = `[${this.binding("remove")}]`;
+      const removeEls = this.cascadePhxRemoveOnNavigation ? [mainEl, ...dom_default.all(mainEl, removeSelector)] : [mainEl];
+      return removeEls.filter(
+        (el) => el.matches(removeSelector) && !dom_default.isChildOfAny(el, stickies)
+      );
+    }
+    /** @internal */
+    transitionRemoves(elements, view, callback) {
+      const removeAttr = this.binding("remove");
+      const silenceEvents = (e) => {
         e.preventDefault();
         e.stopImmediatePropagation();
       };
       elements.forEach((el) => {
-        for (let event of this.boundEventNames) {
+        for (const event of this.boundEventNames) {
           el.addEventListener(event, silenceEvents, true);
         }
-        this.execJS(el, el.getAttribute(removeAttr), "remove");
+        const e = new CustomEvent("phx:exec", { detail: { sourceElement: el } });
+        js_default.exec(e, "remove", el.getAttribute(removeAttr), view, el);
       });
       this.requestDOMUpdate(() => {
         elements.forEach((el) => {
-          for (let event of this.boundEventNames) {
+          for (const event of this.boundEventNames) {
             el.removeEventListener(event, silenceEvents, true);
           }
         });
         callback && callback();
       });
     }
+    /** @internal */
     isPhxView(el) {
       return el.getAttribute && el.getAttribute(PHX_SESSION) !== null;
     }
+    /** @internal */
     newRootView(el, flash, liveReferer) {
-      let view = new View(el, this, null, flash, liveReferer);
+      const view = new View(el, this, null, flash, liveReferer);
       this.roots[view.id] = view;
       return view;
     }
+    /** @internal */
     owner(childEl, callback) {
       let view;
-      const closestViewEl = childEl.closest(PHX_VIEW_SELECTOR);
-      if (closestViewEl) {
-        view = this.getViewByEl(closestViewEl);
+      const viewEl = dom_default.closestViewEl(childEl);
+      if (viewEl) {
+        view = dom_default.private(viewEl, "view");
       } else {
+        if (!childEl.isConnected) {
+          return null;
+        }
         view = this.main;
       }
       return view && callback ? callback(view) : view;
     }
+    /** @internal */
     withinOwners(childEl, callback) {
       this.owner(childEl, (view) => callback(view, childEl));
     }
+    /** @internal */
     getViewByEl(el) {
-      let rootId = el.getAttribute(PHX_ROOT_ID);
-      return maybe(this.getRootById(rootId), (root) => root.getDescendentByEl(el));
+      const rootId = el.getAttribute(PHX_ROOT_ID);
+      return maybe(
+        this.getRootById(rootId),
+        (root) => root.getDescendentByEl(el)
+      );
     }
+    /** @internal */
     getRootById(id) {
       return this.roots[id];
     }
+    /** @internal */
     destroyAllViews() {
-      for (let id in this.roots) {
+      for (const id in this.roots) {
         this.roots[id].destroy();
         delete this.roots[id];
       }
       this.main = null;
     }
+    /** @internal */
     destroyViewByEl(el) {
-      let root = this.getRootById(el.getAttribute(PHX_ROOT_ID));
+      const root = this.getRootById(el.getAttribute(PHX_ROOT_ID));
       if (root && root.id === el.id) {
         root.destroy();
         delete this.roots[root.id];
@@ -7133,44 +9370,55 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         root.destroyDescendent(el.id);
       }
     }
+    /** @internal */
     getActiveElement() {
       return document.activeElement;
     }
+    /** @internal */
     dropActiveElement(view) {
       if (this.prevActive && view.ownsElement(this.prevActive)) {
         this.prevActive = null;
       }
     }
+    /** @internal */
     restorePreviouslyActiveFocus() {
-      if (this.prevActive && this.prevActive !== document.body) {
+      if (this.prevActive && this.prevActive !== document.body && this.prevActive instanceof HTMLElement) {
         this.prevActive.focus();
       }
     }
+    /** @internal */
     blurActiveElement() {
       this.prevActive = this.getActiveElement();
-      if (this.prevActive !== document.body) {
+      if (this.prevActive !== document.body && this.prevActive instanceof HTMLElement) {
         this.prevActive.blur();
       }
     }
+    /** @internal */
     bindTopLevelEvents({ dead } = {}) {
+      if (this.serverCloseRef === null) {
+        this.serverCloseRef = this.socket.onClose((event) => {
+          if (event && event.code === 1e3 && this.main) {
+            return this.reloadWithJitter(this.main);
+          }
+        });
+      }
       if (this.boundTopLevelEvents) {
         return;
       }
       this.boundTopLevelEvents = true;
-      this.serverCloseRef = this.socket.onClose((event) => {
-        if (event && event.code === 1e3 && this.main) {
-          return this.reloadWithJitter(this.main);
-        }
-      });
       document.body.addEventListener("click", function() {
       });
-      window.addEventListener("pageshow", (e) => {
-        if (e.persisted) {
-          this.getSocket().disconnect();
-          this.withPageLoading({ to: window.location.href, kind: "redirect" });
-          window.location.reload();
-        }
-      }, true);
+      window.addEventListener(
+        "pageshow",
+        (e) => {
+          if (e.persisted) {
+            this.getSocket().disconnect();
+            this.withPageLoading({ to: window.location.href, kind: "redirect" });
+            window.location.reload();
+          }
+        },
+        true
+      );
       if (!dead) {
         this.bindNav();
       }
@@ -7178,100 +9426,186 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       if (!dead) {
         this.bindForms();
       }
-      this.bind({ keyup: "keyup", keydown: "keydown" }, (e, type, view, targetEl, phxEvent, _phxTarget) => {
-        let matchKey = targetEl.getAttribute(this.binding(PHX_KEY));
-        let pressedKey = e.key && e.key.toLowerCase();
-        if (matchKey && matchKey.toLowerCase() !== pressedKey) {
+      this.bind(
+        { keyup: "keyup", keydown: "keydown" },
+        (e, type, view, targetEl, phxEvent, _phxTarget) => {
+          const matchKey = targetEl.getAttribute(this.binding(PHX_KEY));
+          const pressedKey = e.key && e.key.toLowerCase();
+          if (matchKey && matchKey.toLowerCase() !== pressedKey) {
+            return;
+          }
+          const data = __spreadValues({ key: e.key }, this.eventMeta(type, e, targetEl));
+          js_default.exec(e, type, phxEvent, view, targetEl, ["push", { data }]);
+        }
+      );
+      this.bind(
+        { blur: "focusout", focus: "focusin" },
+        (e, type, view, targetEl, phxEvent, phxTarget) => {
+          if (!phxTarget) {
+            const data = __spreadValues({}, this.eventMeta(type, e, targetEl));
+            js_default.exec(e, type, phxEvent, view, targetEl, ["push", { data }]);
+          }
+        }
+      );
+      this.bind(
+        { blur: "blur", focus: "focus" },
+        (e, type, view, targetEl, phxEvent, phxTarget) => {
+          if (phxTarget === "window") {
+            const data = this.eventMeta(type, e, targetEl);
+            js_default.exec(e, type, phxEvent, view, targetEl, ["push", { data }]);
+          }
+        }
+      );
+      this.on("dragover", (e) => e.preventDefault());
+      const dropTargetDragDepths = /* @__PURE__ */ new WeakMap();
+      this.on("dragenter", (e) => {
+        let target = e.target && dom_default.elementFromTarget(e.target);
+        if (!target) {
           return;
         }
-        let data = __spreadValues({ key: e.key }, this.eventMeta(type, e, targetEl));
-        js_default.exec(e, type, phxEvent, view, targetEl, ["push", { data }]);
-      });
-      this.bind({ blur: "focusout", focus: "focusin" }, (e, type, view, targetEl, phxEvent, phxTarget) => {
-        if (!phxTarget) {
-          let data = __spreadValues({ key: e.key }, this.eventMeta(type, e, targetEl));
-          js_default.exec(e, type, phxEvent, view, targetEl, ["push", { data }]);
+        const dropzone = closestPhxBinding(target, this.binding(PHX_DROP_TARGET));
+        if (!dropzone || !(dropzone instanceof HTMLElement)) {
+          return;
+        }
+        if (eventContainsFiles(e)) {
+          const dragDepth = (dropTargetDragDepths.get(dropzone) || 0) + 1;
+          dropTargetDragDepths.set(dropzone, dragDepth);
+          if (dragDepth === 1) {
+            this.js().addClass(dropzone, PHX_DROP_TARGET_ACTIVE_CLASS);
+          }
         }
       });
-      this.bind({ blur: "blur", focus: "focus" }, (e, type, view, targetEl, phxEvent, phxTarget) => {
-        if (phxTarget === "window") {
-          let data = this.eventMeta(type, e, targetEl);
-          js_default.exec(e, type, phxEvent, view, targetEl, ["push", { data }]);
+      this.on("dragleave", (e) => {
+        let target = e.target && dom_default.elementFromTarget(e.target);
+        if (!target) {
+          return;
+        }
+        const dropzone = closestPhxBinding(target, this.binding(PHX_DROP_TARGET));
+        if (!dropzone || !(dropzone instanceof HTMLElement)) {
+          return;
+        }
+        const dragDepth = dropTargetDragDepths.get(dropzone);
+        if (dragDepth === void 0) {
+          return;
+        } else if (dragDepth > 1) {
+          dropTargetDragDepths.set(dropzone, dragDepth - 1);
+        } else {
+          dropTargetDragDepths.delete(dropzone);
+          this.js().removeClass(dropzone, PHX_DROP_TARGET_ACTIVE_CLASS);
         }
       });
-      this.on("dragover", (e) => e.preventDefault());
       this.on("drop", (e) => {
+        let target = e.target && dom_default.elementFromTarget(e.target);
+        if (!target) {
+          return;
+        }
         e.preventDefault();
-        let dropTargetId = maybe(closestPhxBinding(e.target, this.binding(PHX_DROP_TARGET)), (trueTarget) => {
-          return trueTarget.getAttribute(this.binding(PHX_DROP_TARGET));
-        });
-        let dropTarget = dropTargetId && document.getElementById(dropTargetId);
-        let files = Array.from(e.dataTransfer.files || []);
-        if (!dropTarget || dropTarget.disabled || files.length === 0 || !(dropTarget.files instanceof FileList)) {
+        const dropzone = closestPhxBinding(target, this.binding(PHX_DROP_TARGET));
+        if (!dropzone || !(dropzone instanceof HTMLElement)) {
+          return;
+        }
+        dropTargetDragDepths.delete(dropzone);
+        this.js().removeClass(dropzone, PHX_DROP_TARGET_ACTIVE_CLASS);
+        if (!e.dataTransfer) {
+          return;
+        }
+        const dropTargetId = dropzone.getAttribute(this.binding(PHX_DROP_TARGET));
+        const dropTarget = dropTargetId && document.getElementById(dropTargetId);
+        const files = Array.from(e.dataTransfer.files || []);
+        if (!dropTarget || !(dropTarget instanceof HTMLInputElement) || dropTarget.disabled || files.length === 0 || !(dropTarget.files instanceof FileList)) {
           return;
         }
         LiveUploader.trackFiles(dropTarget, files, e.dataTransfer);
         dropTarget.dispatchEvent(new Event("input", { bubbles: true }));
       });
       this.on(PHX_TRACK_UPLOADS, (e) => {
-        let uploadTarget = e.target;
+        const uploadTarget = e.target && dom_default.elementFromTarget(e.target);
         if (!dom_default.isUploadInput(uploadTarget)) {
           return;
         }
-        let files = Array.from(e.detail.files || []).filter((f) => f instanceof File || f instanceof Blob);
+        const files = Array.from(e.detail.files || []).filter(
+          (f) => f instanceof File || f instanceof Blob
+        );
         LiveUploader.trackFiles(uploadTarget, files);
         uploadTarget.dispatchEvent(new Event("input", { bubbles: true }));
       });
     }
+    /** @internal */
     eventMeta(eventName, e, targetEl) {
-      let callback = this.metadataCallbacks[eventName];
+      const callback = this.metadataCallbacks[eventName];
       return callback ? callback(e, targetEl) : {};
     }
+    /** @internal */
     setPendingLink(href) {
       this.linkRef++;
       this.pendingLink = href;
       this.resetReloadStatus();
       return this.linkRef;
     }
-    // anytime we are navigating or connecting, drop reload cookie in case
-    // we issue the cookie but the next request was interrupted and the server never dropped it
+    /**
+     * @internal
+     * anytime we are navigating or connecting, drop reload cookie in case
+     * we issue the cookie but the next request was interrupted and the server never dropped it
+     */
     resetReloadStatus() {
       browser_default.deleteCookie(PHX_RELOAD_STATUS);
     }
+    /** @internal */
     commitPendingLink(linkRef) {
       if (this.linkRef !== linkRef) {
         return false;
-      } else {
+      }
+      if (this.pendingLink !== null) {
         this.href = this.pendingLink;
         this.pendingLink = null;
-        return true;
       }
+      return true;
     }
+    /** @internal */
     getHref() {
       return this.href;
     }
+    /** @internal */
     hasPendingLink() {
       return !!this.pendingLink;
     }
+    /** @internal */
     bind(events, callback) {
-      for (let event in events) {
-        let browserEventName = events[event];
+      for (const event in events) {
+        const browserEventName = events[event];
         this.on(browserEventName, (e) => {
-          let binding = this.binding(event);
-          let windowBinding = this.binding(`window-${event}`);
-          let targetPhxEvent = e.target.getAttribute && e.target.getAttribute(binding);
+          const binding = this.binding(event);
+          const windowBinding = this.binding(`window-${event}`);
+          const targetPhxEvent = e.target instanceof Element && e.target.getAttribute(binding);
+          if (!(e.target instanceof Element)) {
+            return;
+          }
           if (targetPhxEvent) {
             this.debounce(e.target, e, browserEventName, () => {
               this.withinOwners(e.target, (view) => {
-                callback(e, event, view, e.target, targetPhxEvent, null);
+                callback(
+                  e,
+                  event,
+                  view,
+                  e.target,
+                  targetPhxEvent,
+                  null
+                );
               });
             });
           } else {
             dom_default.all(document, `[${windowBinding}]`, (el) => {
-              let phxEvent = el.getAttribute(windowBinding);
+              const phxEvent = el.getAttribute(windowBinding);
               this.debounce(el, e, browserEventName, () => {
                 this.withinOwners(el, (view) => {
-                  callback(e, event, view, el, phxEvent, "window");
+                  callback(
+                    e,
+                    event,
+                    view,
+                    el,
+                    phxEvent,
+                    "window"
+                  );
                 });
               });
             });
@@ -7279,53 +9613,87 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         });
       }
     }
+    /** @internal */
     bindClicks() {
       this.on("mousedown", (e) => this.clickStartedAtTarget = e.target);
-      this.bindClick("click", "click");
+      this.bindClick();
     }
-    bindClick(eventName, bindingName) {
-      let click = this.binding(bindingName);
-      window.addEventListener(eventName, (e) => {
-        let target = null;
-        if (e.detail === 0)
-          this.clickStartedAtTarget = e.target;
-        let clickStartedAtTarget = this.clickStartedAtTarget || e.target;
-        target = closestPhxBinding(e.target, click);
-        this.dispatchClickAway(e, clickStartedAtTarget);
-        this.clickStartedAtTarget = null;
-        let phxEvent = target && target.getAttribute(click);
-        if (!phxEvent) {
-          if (dom_default.isNewPageClick(e, window.location)) {
-            this.unload();
+    /** @internal */
+    bindClick() {
+      const click = this.binding("click");
+      window.addEventListener(
+        "click",
+        (e) => {
+          let target = e.target && dom_default.elementFromTarget(e.target);
+          if (!target) {
+            return;
           }
-          return;
-        }
-        if (target.getAttribute("href") === "#") {
-          e.preventDefault();
-        }
-        if (target.hasAttribute(PHX_REF_SRC)) {
-          return;
-        }
-        this.debounce(target, e, "click", () => {
-          this.withinOwners(target, (view) => {
-            js_default.exec(e, "click", phxEvent, view, target, ["push", { data: this.eventMeta("click", e, target) }]);
+          if (e.detail === 0)
+            this.clickStartedAtTarget = target;
+          const clickStartedAtTarget = this.clickStartedAtTarget || target;
+          target = closestPhxBinding(target, click);
+          this.dispatchClickAway(e, clickStartedAtTarget);
+          this.clickStartedAtTarget = null;
+          if (!target) {
+            return;
+          }
+          const phxEvent = target.getAttribute(click);
+          if (!phxEvent) {
+            if (dom_default.isNewPageClick(e, window.location)) {
+              this.unload();
+            }
+            return;
+          }
+          if (target.getAttribute("href") === "#") {
+            e.preventDefault();
+          }
+          if (target.hasAttribute(PHX_REF_SRC)) {
+            return;
+          }
+          this.debounce(target, e, "click", () => {
+            this.withinOwners(target, (view) => {
+              js_default.exec(e, "click", phxEvent, view, target, [
+                "push",
+                { data: this.eventMeta("click", e, target) }
+              ]);
+            });
           });
-        });
-      }, false);
+        },
+        false
+      );
     }
+    /** @internal */
     dispatchClickAway(e, clickStartedAt) {
-      let phxClickAway = this.binding("click-away");
+      const phxClickAway = this.binding("click-away");
+      const portal = clickStartedAt.closest(`[${PHX_TELEPORTED_SRC}]`);
+      const portalStartedAt = portal && dom_default.byId(portal.getAttribute(PHX_TELEPORTED_SRC));
       dom_default.all(document, `[${phxClickAway}]`, (el) => {
-        if (!(el.isSameNode(clickStartedAt) || el.contains(clickStartedAt))) {
+        let startedAt = clickStartedAt;
+        if (portal && !portal.contains(el)) {
+          startedAt = portalStartedAt;
+        }
+        if (!(el.isSameNode(startedAt) || el.contains(startedAt) || // When clicking a link with custom method,
+        // phoenix_html triggers a click on a submit button
+        // of a hidden form appended to the body. For such cases
+        // where the clicked target is hidden, we skip click-away.
+        //
+        // Also, when we have a portal, we don't want to check the visibility
+        // of the portal source, as it's a <template> that is always not visible.
+        // Instead, check the visibility of the original click target.
+        !js_default.isVisible(clickStartedAt))) {
           this.withinOwners(el, (view) => {
-            let phxEvent = el.getAttribute(phxClickAway);
+            const phxEvent = el.getAttribute(phxClickAway);
             if (js_default.isVisible(el) && js_default.isInViewport(el)) {
-              js_default.exec(e, "click", phxEvent, view, el, ["push", { data: this.eventMeta("click", e, e.target) }]);
+              js_default.exec(e, "click", phxEvent, view, el, [
+                "push",
+                { data: this.eventMeta("click", e, e.target) }
+              ]);
             }
           });
         }
       });
     }
+    /** @internal */
     bindNav() {
       if (!browser_default.canPushState()) {
         return;
@@ -7335,61 +9703,129 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       }
       let scrollTimer = null;
       window.addEventListener("scroll", (_e2) => {
-        clearTimeout(scrollTimer);
+        scrollTimer != null && clearTimeout(scrollTimer);
         scrollTimer = setTimeout(() => {
-          browser_default.updateCurrentState((state) => Object.assign(state, { scroll: window.scrollY }));
+          browser_default.updateCurrentState(
+            (state) => Object.assign(state, { scroll: window.scrollY })
+          );
         }, 100);
       });
-      window.addEventListener("popstate", (event) => {
-        if (!this.registerNewLocation(window.location)) {
-          return;
-        }
-        let { type, backType, id, scroll, position } = event.state || {};
-        let href = window.location.href;
-        let isForward = position > this.currentHistoryPosition;
-        type = isForward ? type : backType || type;
-        this.currentHistoryPosition = position || 0;
-        this.sessionStorage.setItem(PHX_LV_HISTORY_POSITION, this.currentHistoryPosition.toString());
-        dom_default.dispatchEvent(window, "phx:navigate", { detail: { href, patch: type === "patch", pop: true, direction: isForward ? "forward" : "backward" } });
-        this.requestDOMUpdate(() => {
-          const callback = () => {
-            this.maybeScroll(scroll);
+      let traversedFrom = null;
+      if (window.navigation) {
+        window.navigation.addEventListener("currententrychange", (event) => {
+          traversedFrom = event.navigationType === "traverse" ? event.from : null;
+        });
+      }
+      window.addEventListener(
+        "popstate",
+        (event) => {
+          const from = traversedFrom;
+          traversedFrom = null;
+          if (!this.isNewLocation(window.location)) {
+            return;
+          }
+          const { type, backType, id, scroll, position } = event.state || {};
+          const href = window.location.href;
+          const isForward = from ? window.navigation.currentEntry.index > from.index : position > this.currentHistoryPosition;
+          const navType = isForward ? type : backType || type;
+          const direction = isForward ? "forward" : "backward";
+          const detail = {
+            href,
+            patch: navType === "patch",
+            pop: true,
+            direction
           };
-          if (this.main.isConnected() && (type === "patch" && id === this.main.id)) {
-            this.main.pushLinkPatch(event, href, null, callback);
-          } else {
-            this.replaceMain(href, null, callback);
+          if (!this.dispatchBeforeNavigate(detail)) {
+            if (from) {
+              window.navigation.traverseTo(from.key);
+            } else if (isForward) {
+              history.back();
+            } else {
+              history.forward();
+            }
+            return;
           }
-        });
-      }, false);
-      window.addEventListener("click", (e) => {
-        let target = closestPhxBinding(e.target, PHX_LIVE_LINK);
-        let type = target && target.getAttribute(PHX_LIVE_LINK);
-        if (!type || !this.isConnected() || !this.main || dom_default.wantsNewTab(e)) {
-          return;
-        }
-        let href = target.href instanceof SVGAnimatedString ? target.href.baseVal : target.href;
-        let linkState = target.getAttribute(PHX_LINK_STATE);
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (this.pendingLink === href) {
-          return;
-        }
-        this.requestDOMUpdate(() => {
-          if (type === "patch") {
-            this.pushHistoryPatch(e, href, linkState, target);
-          } else if (type === "redirect") {
-            this.historyRedirect(e, href, linkState, null, target);
-          } else {
-            throw new Error(`expected ${PHX_LIVE_LINK} to be "patch" or "redirect", got: ${type}`);
+          this.registerNewLocation(window.location);
+          this.currentHistoryPosition = position || 0;
+          this.sessionStorage.setItem(
+            PHX_LV_HISTORY_POSITION,
+            this.currentHistoryPosition.toString()
+          );
+          dom_default.dispatchEvent(window, "phx:navigate", { detail });
+          this.requestDOMUpdate(() => {
+            const callback = () => {
+              this.maybeScroll(scroll);
+            };
+            if (this.main && this.main.isConnected() && navType === "patch" && id === this.main.id) {
+              this.main.pushLinkPatch(event, href, null, callback);
+            } else {
+              this.replaceMain(href, null, callback);
+            }
+          });
+        },
+        false
+      );
+      window.addEventListener(
+        "click",
+        (e) => {
+          let el = e.target && dom_default.elementFromTarget(e.target);
+          if (!el) {
+            return;
           }
-          let phxClick = target.getAttribute(this.binding("click"));
-          if (phxClick) {
-            this.requestDOMUpdate(() => this.execJS(target, phxClick, "click"));
+          const target = closestPhxBinding(
+            el,
+            PHX_LIVE_LINK
+          );
+          const type = target && target.getAttribute(PHX_LIVE_LINK);
+          if (!type || !this.isConnected() || !this.main || dom_default.wantsNewTab(e, target)) {
+            return;
           }
-        });
-      }, false);
+          const href = target.href instanceof SVGAnimatedString ? target.href.baseVal : target.href;
+          const linkState = target.getAttribute(PHX_LINK_STATE);
+          if (linkState !== "replace" && linkState !== "push") {
+            throw new Error(
+              `expected ${PHX_LINK_STATE} to be "replace" or "push", got: ${linkState}`
+            );
+          }
+          if (type !== "patch" && type !== "redirect") {
+            throw new Error(
+              `expected ${PHX_LIVE_LINK} to be "patch" or "redirect", got: ${type}`
+            );
+          }
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (this.pendingLink === href) {
+            return;
+          }
+          const detail = {
+            href,
+            patch: type === "patch",
+            pop: false,
+            direction: "forward"
+          };
+          const phxClick = target.getAttribute(this.binding("click"));
+          const execPhxClick = () => {
+            if (phxClick) {
+              this.requestDOMUpdate(() => this.execJS(target, phxClick, "click"));
+            }
+          };
+          if (!this.dispatchBeforeNavigate(detail)) {
+            execPhxClick();
+            return;
+          }
+          this.requestDOMUpdate(() => {
+            if (type === "patch") {
+              this.pushHistoryPatch(e, href, linkState, target);
+            } else {
+              this.historyRedirect(e, href, linkState, null, target);
+            }
+            execPhxClick();
+          });
+        },
+        false
+      );
     }
+    /** @internal */
     maybeScroll(scroll) {
       if (typeof scroll === "number") {
         requestAnimationFrame(() => {
@@ -7397,19 +9833,27 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         });
       }
     }
+    /** @internal */
     dispatchEvent(event, payload = {}) {
       dom_default.dispatchEvent(window, `phx:${event}`, { detail: payload });
     }
+    /** @internal */
     dispatchEvents(events) {
       events.forEach(([event, payload]) => this.dispatchEvent(event, payload));
     }
+    /** @internal */
     withPageLoading(info, callback) {
       dom_default.dispatchEvent(window, "phx:page-loading-start", { detail: info });
-      let done = () => dom_default.dispatchEvent(window, "phx:page-loading-stop", { detail: info });
+      const done = () => dom_default.dispatchEvent(window, "phx:page-loading-stop", { detail: info });
       return callback ? callback(done) : done;
     }
+    /** @internal */
+    dispatchBeforeNavigate(detail) {
+      return dom_default.dispatchEvent(window, "phx:before-navigate", { detail });
+    }
+    /** @internal */
     pushHistoryPatch(e, href, linkState, targetEl) {
-      if (!this.isConnected() || !this.main.isMain()) {
+      if (!this.isConnected() || !(this.main && this.main.isMain())) {
         return browser_default.redirect(href);
       }
       this.withPageLoading({ to: href, kind: "patch" }, (done) => {
@@ -7419,47 +9863,66 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         });
       });
     }
+    /** @internal */
     historyPatch(href, linkState, linkRef = this.setPendingLink(href)) {
       if (!this.commitPendingLink(linkRef)) {
         return;
       }
       this.currentHistoryPosition++;
-      this.sessionStorage.setItem(PHX_LV_HISTORY_POSITION, this.currentHistoryPosition.toString());
+      this.sessionStorage.setItem(
+        PHX_LV_HISTORY_POSITION,
+        this.currentHistoryPosition.toString()
+      );
       browser_default.updateCurrentState((state) => __spreadProps(__spreadValues({}, state), { backType: "patch" }));
-      browser_default.pushState(linkState, {
-        type: "patch",
-        id: this.main.id,
-        position: this.currentHistoryPosition
-      }, href);
-      dom_default.dispatchEvent(window, "phx:navigate", { detail: { patch: true, href, pop: false, direction: "forward" } });
+      browser_default.pushState(
+        linkState,
+        {
+          type: "patch",
+          id: this.main.id,
+          position: this.currentHistoryPosition
+        },
+        href
+      );
+      dom_default.dispatchEvent(window, "phx:navigate", {
+        detail: { patch: true, href, pop: false, direction: "forward" }
+      });
       this.registerNewLocation(window.location);
     }
+    /** @internal */
     historyRedirect(e, href, linkState, flash, targetEl) {
       const clickLoading = targetEl && e.isTrusted && e.type !== "popstate";
       if (clickLoading) {
         targetEl.classList.add("phx-click-loading");
       }
-      if (!this.isConnected() || !this.main.isMain()) {
+      if (!this.isConnected() || !(this.main && this.main.isMain())) {
         return browser_default.redirect(href, flash);
       }
-      if (/^\/$|^\/[^\/]+.*$/.test(href)) {
-        let { protocol, host } = window.location;
-        href = `${protocol}//${host}${href}`;
-      }
-      let scroll = window.scrollY;
+      href = resolveURL(href);
+      const scroll = window.scrollY;
       this.withPageLoading({ to: href, kind: "redirect" }, (done) => {
         this.replaceMain(href, flash, (linkRef) => {
           if (linkRef === this.linkRef) {
             this.currentHistoryPosition++;
-            this.sessionStorage.setItem(PHX_LV_HISTORY_POSITION, this.currentHistoryPosition.toString());
-            browser_default.updateCurrentState((state) => __spreadProps(__spreadValues({}, state), { backType: "redirect" }));
-            browser_default.pushState(linkState, {
-              type: "redirect",
-              id: this.main.id,
-              scroll,
-              position: this.currentHistoryPosition
-            }, href);
-            dom_default.dispatchEvent(window, "phx:navigate", { detail: { href, patch: false, pop: false, direction: "forward" } });
+            this.sessionStorage.setItem(
+              PHX_LV_HISTORY_POSITION,
+              this.currentHistoryPosition.toString()
+            );
+            browser_default.updateCurrentState((state) => __spreadProps(__spreadValues({}, state), {
+              backType: "redirect"
+            }));
+            browser_default.pushState(
+              linkState,
+              {
+                type: "redirect",
+                id: this.main.id,
+                scroll,
+                position: this.currentHistoryPosition
+              },
+              href
+            );
+            dom_default.dispatchEvent(window, "phx:navigate", {
+              detail: { href, patch: false, pop: false, direction: "forward" }
+            });
             this.registerNewLocation(window.location);
           }
           if (clickLoading) {
@@ -7469,26 +9932,38 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         });
       });
     }
+    /** @internal */
     registerNewLocation(newLocation) {
-      let { pathname, search } = this.currentLocation;
-      if (pathname + search === newLocation.pathname + newLocation.search) {
+      if (!this.isNewLocation(newLocation)) {
         return false;
       } else {
         this.currentLocation = clone(newLocation);
         return true;
       }
     }
+    /** @internal */
+    isNewLocation(newLocation) {
+      const { pathname, search } = this.currentLocation;
+      if (pathname + search === newLocation.pathname + newLocation.search) {
+        return false;
+      } else {
+        return true;
+      }
+    }
+    /** @internal */
     bindForms() {
       let iterations = 0;
       let externalFormSubmitted = false;
       this.on("submit", (e) => {
-        let phxSubmit = e.target.getAttribute(this.binding("submit"));
-        let phxChange = e.target.getAttribute(this.binding("change"));
+        if (!(e.target instanceof HTMLFormElement))
+          return;
+        const phxSubmit = e.target.getAttribute(this.binding("submit"));
+        const phxChange = e.target.getAttribute(this.binding("change"));
         if (!externalFormSubmitted && phxChange && !phxSubmit) {
           externalFormSubmitted = true;
           e.preventDefault();
           this.withinOwners(e.target, (view) => {
-            view.disableForm(e.target);
+            view.disableForm(e.target, phxChange);
             window.requestAnimationFrame(() => {
               if (dom_default.isUnloadableFormSubmit(e)) {
                 this.unload();
@@ -7499,7 +9974,9 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         }
       });
       this.on("submit", (e) => {
-        let phxEvent = e.target.getAttribute(this.binding("submit"));
+        if (!(e.target instanceof HTMLFormElement))
+          return;
+        const phxEvent = e.target.getAttribute(this.binding("submit"));
         if (!phxEvent) {
           if (dom_default.isUnloadableFormSubmit(e)) {
             this.unload();
@@ -7507,88 +9984,121 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
           return;
         }
         e.preventDefault();
-        e.target.disabled = true;
         this.withinOwners(e.target, (view) => {
-          js_default.exec(e, "submit", phxEvent, view, e.target, ["push", { submitter: e.submitter }]);
+          js_default.exec(e, "submit", phxEvent, view, e.target, [
+            "push",
+            { submitter: e.submitter }
+          ]);
         });
       });
-      for (let type of ["change", "input"]) {
+      for (const type of ["change", "input"]) {
         this.on(type, (e) => {
+          if (!dom_default.isFormAssociated(e.target)) {
+            return;
+          }
           if (e instanceof CustomEvent && e.target.form === void 0) {
             if (e.detail && e.detail.dispatcher) {
-              throw new Error(`dispatching a custom ${type} event is only supported on input elements inside a form`);
+              throw new Error(
+                `dispatching a custom ${type} event is only supported on input elements inside a form`
+              );
             }
             return;
           }
-          let phxChange = this.binding("change");
-          let input = e.target;
-          if (e.isComposing) {
+          const input = e.target;
+          const phxChange = this.binding("change");
+          if (this.blockPhxChangeWhileComposing && e instanceof InputEvent && e.isComposing) {
             const key = `composition-listener-${type}`;
             if (!dom_default.private(input, key)) {
               dom_default.putPrivate(input, key, true);
-              input.addEventListener("compositionend", () => {
-                input.dispatchEvent(new Event(type, { bubbles: true }));
-                dom_default.deletePrivate(input, key);
-              }, { once: true });
+              input.addEventListener(
+                "compositionend",
+                () => {
+                  input.dispatchEvent(new Event(type, { bubbles: true }));
+                  dom_default.deletePrivate(input, key);
+                },
+                { once: true }
+              );
             }
             return;
           }
-          let inputEvent = input.getAttribute(phxChange);
-          let formEvent = input.form && input.form.getAttribute(phxChange);
-          let phxEvent = inputEvent || formEvent;
+          const inputEvent = input.getAttribute(phxChange);
+          const formEvent = input.form && input.form.getAttribute(phxChange);
+          const phxEvent = inputEvent || formEvent;
           if (!phxEvent) {
             return;
           }
           if (input.type === "number" && input.validity && input.validity.badInput) {
             return;
           }
-          let dispatcher = inputEvent ? input : input.form;
-          let currentIterations = iterations;
+          const dispatcher = inputEvent ? input : input.form;
+          const currentIterations = iterations;
           iterations++;
-          let { at, type: lastType } = dom_default.private(input, "prev-iteration") || {};
+          const { at, type: lastType } = dom_default.private(input, "prev-iteration") || {};
           if (at === currentIterations - 1 && type === "change" && lastType === "input") {
             return;
           }
-          dom_default.putPrivate(input, "prev-iteration", { at: currentIterations, type });
+          dom_default.putPrivate(input, "prev-iteration", {
+            at: currentIterations,
+            type
+          });
           this.debounce(input, e, type, () => {
             this.withinOwners(dispatcher, (view) => {
               dom_default.putPrivate(input, PHX_HAS_FOCUSED, true);
-              js_default.exec(e, "change", phxEvent, view, input, ["push", { _target: e.target.name, dispatcher }]);
+              js_default.exec(e, "change", phxEvent, view, input, [
+                "push",
+                { _target: input.name, dispatcher }
+              ]);
             });
           });
         });
       }
       this.on("reset", (e) => {
-        let form = e.target;
+        const form = e.target;
         dom_default.resetForm(form);
-        let input = Array.from(form.elements).find((el) => el.type === "reset");
+        const input = Array.from(form.elements).find(
+          (el) => "type" in el && el.type === "reset"
+        );
         if (input) {
           window.requestAnimationFrame(() => {
-            input.dispatchEvent(new Event("input", { bubbles: true, cancelable: false }));
+            input.dispatchEvent(
+              new Event("input", { bubbles: true, cancelable: false })
+            );
           });
         }
       });
     }
+    /** @internal */
     debounce(el, event, eventType, callback) {
       if (eventType === "blur" || eventType === "focusout") {
         return callback();
       }
-      let phxDebounce = this.binding(PHX_DEBOUNCE);
-      let phxThrottle = this.binding(PHX_THROTTLE);
-      let defaultDebounce = this.defaults.debounce.toString();
-      let defaultThrottle = this.defaults.throttle.toString();
+      const phxDebounce = this.binding(PHX_DEBOUNCE);
+      const phxThrottle = this.binding(PHX_THROTTLE);
+      const defaultDebounce = this.defaults.debounce.toString();
+      const defaultThrottle = this.defaults.throttle.toString();
       this.withinOwners(el, (view) => {
-        let asyncFilter = () => !view.isDestroyed() && document.body.contains(el);
-        dom_default.debounce(el, event, phxDebounce, defaultDebounce, phxThrottle, defaultThrottle, asyncFilter, () => {
-          callback();
-        });
+        const asyncFilter = () => !view.isDestroyed() && document.body.contains(el);
+        dom_default.debounce(
+          el,
+          event,
+          phxDebounce,
+          defaultDebounce,
+          phxThrottle,
+          defaultThrottle,
+          asyncFilter,
+          () => {
+            callback();
+          }
+        );
       });
     }
+    /** @internal */
     silenceEvents(callback) {
       this.silenced = true;
       callback();
       this.silenced = false;
     }
+    /** @internal */
     on(event, callback) {
       this.boundEventNames.add(event);
       window.addEventListener(event, (e) => {
@@ -7597,14 +10107,16 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         }
       });
     }
+    /** @internal */
     jsQuerySelectorAll(sourceEl, query, defaultQuery) {
-      let all = this.domCallbacks.jsQuerySelectorAll;
+      const all = this.domCallbacks.jsQuerySelectorAll;
       return all ? all(sourceEl, query, defaultQuery) : defaultQuery();
     }
   };
   var TransitionSet = class {
     constructor() {
       this.transitions = /* @__PURE__ */ new Set();
+      this.promises = /* @__PURE__ */ new Set();
       this.pendingOps = [];
     }
     reset() {
@@ -7612,6 +10124,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         clearTimeout(timer);
         this.transitions.delete(timer);
       });
+      this.promises.clear();
       this.flushPendingOps();
     }
     after(callback) {
@@ -7623,24 +10136,31 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     }
     addTransition(time, onStart, onDone) {
       onStart();
-      let timer = setTimeout(() => {
+      const timer = setTimeout(() => {
         this.transitions.delete(timer);
         onDone();
         this.flushPendingOps();
       }, time);
       this.transitions.add(timer);
     }
+    addAsyncTransition(promise) {
+      this.promises.add(promise);
+      promise.then(() => {
+        this.promises.delete(promise);
+        this.flushPendingOps();
+      });
+    }
     pushPendingOp(op) {
       this.pendingOps.push(op);
     }
     size() {
-      return this.transitions.size;
+      return this.transitions.size + this.promises.size;
     }
     flushPendingOps() {
       if (this.size() > 0) {
         return;
       }
-      let op = this.pendingOps.shift();
+      const op = this.pendingOps.shift();
       if (op) {
         op();
         this.flushPendingOps();
@@ -7655,9 +10175,9 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
   function M() {
     return { async: false, breaks: false, extensions: null, gfm: true, hooks: null, pedantic: false, renderer: null, silent: false, tokenizer: null, walkTokens: null };
   }
-  var T = M();
-  function H(u3) {
-    T = u3;
+  var O = M();
+  function G(u3) {
+    O = u3;
   }
   var _ = { exec: () => null };
   function k(u3, e = "") {
@@ -7667,90 +10187,87 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     }, getRegex: () => new RegExp(t, e) };
     return n;
   }
-  var Re = (() => {
+  var be = (() => {
     try {
       return !!new RegExp("(?<=1)(?<!1)");
     } catch (e) {
       return false;
     }
   })();
-  var m = { codeRemoveIndent: /^(?: {1,4}| {0,3}\t)/gm, outputLinkReplace: /\\([\[\]])/g, indentCodeCompensation: /^(\s+)(?:```)/, beginningSpace: /^\s+/, endingHash: /#$/, startingSpaceChar: /^ /, endingSpaceChar: / $/, nonSpaceChar: /[^ ]/, newLineCharGlobal: /\n/g, tabCharGlobal: /\t/g, multipleSpaceGlobal: /\s+/g, blankLine: /^[ \t]*$/, doubleBlankLine: /\n[ \t]*\n[ \t]*$/, blockquoteStart: /^ {0,3}>/, blockquoteSetextReplace: /\n {0,3}((?:=+|-+) *)(?=\n|$)/g, blockquoteSetextReplace2: /^ {0,3}>[ \t]?/gm, listReplaceNesting: /^ {1,4}(?=( {4})*[^ ])/g, listIsTask: /^\[[ xX]\] +\S/, listReplaceTask: /^\[[ xX]\] +/, listTaskCheckbox: /\[[ xX]\]/, anyLine: /\n.*\n/, hrefBrackets: /^<(.*)>$/, tableDelimiter: /[:|]/, tableAlignChars: /^\||\| *$/g, tableRowBlankLine: /\n[ \t]*$/, tableAlignRight: /^ *-+: *$/, tableAlignCenter: /^ *:-+: *$/, tableAlignLeft: /^ *:-+ *$/, startATag: /^<a /i, endATag: /^<\/a>/i, startPreScriptTag: /^<(pre|code|kbd|script)(\s|>)/i, endPreScriptTag: /^<\/(pre|code|kbd|script)(\s|>)/i, startAngleBracket: /^</, endAngleBracket: />$/, pedanticHrefTitle: /^([^'"]*[^\s])\s+(['"])(.*)\2/, unicodeAlphaNumeric: /[\p{L}\p{N}]/u, escapeTest: /[&<>"']/, escapeReplace: /[&<>"']/g, escapeTestNoEncode: /[<>"']|&(?!(#\d{1,7}|#[Xx][a-fA-F0-9]{1,6}|\w+);)/, escapeReplaceNoEncode: /[<>"']|&(?!(#\d{1,7}|#[Xx][a-fA-F0-9]{1,6}|\w+);)/g, unescapeTest: /&(#(?:\d+)|(?:#x[0-9A-Fa-f]+)|(?:\w+));?/ig, caret: /(^|[^\[])\^/g, percentDecode: /%25/g, findPipe: /\|/g, splitPipe: / \|/, slashPipe: /\\\|/g, carriageReturn: /\r\n|\r/g, spaceLine: /^ +$/gm, notSpaceStart: /^\S*/, endingNewline: /\n$/, listItemRegex: (u3) => new RegExp(`^( {0,3}${u3})((?:[	 ][^\\n]*)?(?:\\n|$))`), nextBulletRegex: (u3) => new RegExp(`^ {0,${Math.min(3, u3 - 1)}}(?:[*+-]|\\d{1,9}[.)])((?:[ 	][^\\n]*)?(?:\\n|$))`), hrRegex: (u3) => new RegExp(`^ {0,${Math.min(3, u3 - 1)}}((?:- *){3,}|(?:_ *){3,}|(?:\\* *){3,})(?:\\n+|$)`), fencesBeginRegex: (u3) => new RegExp(`^ {0,${Math.min(3, u3 - 1)}}(?:\`\`\`|~~~)`), headingBeginRegex: (u3) => new RegExp(`^ {0,${Math.min(3, u3 - 1)}}#`), htmlBeginRegex: (u3) => new RegExp(`^ {0,${Math.min(3, u3 - 1)}}<(?:[a-z].*>|!--)`, "i"), blockquoteBeginRegex: (u3) => new RegExp(`^ {0,${Math.min(3, u3 - 1)}}>`) };
-  var Te = /^(?:[ \t]*(?:\n|$))+/;
+  var m = { codeRemoveIndent: /^(?: {1,4}| {0,3}\t)/gm, outputLinkReplace: /\\([\[\]])/g, indentCodeCompensation: /^(\s+)(?:```)/, beginningSpace: /^\s+/, endingHash: /#$/, startingSpaceChar: /^ /, endingSpaceChar: / $/, nonSpaceChar: /[^ ]/, newLineCharGlobal: /\n/g, tabCharGlobal: /\t/g, multipleSpaceGlobal: /\s+/g, blankLine: /^[ \t]*$/, doubleBlankLine: /\n[ \t]*\n[ \t]*$/, blockquoteStart: /^ {0,3}>/, blockquoteSetextReplace: /\n {0,3}((?:=+|-+) *)(?=\n|$)/g, blockquoteSetextReplace2: /^ {0,3}>[ \t]?/gm, listReplaceNesting: /^ {1,4}(?=( {4})*[^ ])/g, listIsTask: /^\[[ xX]\] +\S/, listReplaceTask: /^\[[ xX]\] +/, listTaskCheckbox: /\[[ xX]\]/, anyLine: /\n.*\n/, hrefBrackets: /^<(.*)>$/, tableDelimiter: /[:|]/, tableAlignChars: /^\||\| *$/g, tableRowBlankLine: /\n[ \t]*$/, tableAlignRight: /^ *-+: *$/, tableAlignCenter: /^ *:-+: *$/, tableAlignLeft: /^ *:-+ *$/, startATag: /^<a /i, endATag: /^<\/a>/i, startPreScriptTag: /^<(pre|code|kbd|script)(\s|>)/i, endPreScriptTag: /^<\/(pre|code|kbd|script)(\s|>)/i, startAngleBracket: /^</, endAngleBracket: />$/, pedanticHrefTitle: /^([^'"]*[^\s])\s+(['"])(.*)\2/, unicodeAlphaNumeric: /[\p{L}\p{N}]/u, escapeTest: /[&<>"']/, escapeReplace: /[&<>"']/g, escapeTestNoEncode: /[<>"']|&(?!(#\d{1,7}|#[Xx][a-fA-F0-9]{1,6}|\w+);)/, escapeReplaceNoEncode: /[<>"']|&(?!(#\d{1,7}|#[Xx][a-fA-F0-9]{1,6}|\w+);)/g, caret: /(^|[^\[])\^/g, percentDecode: /%25/g, findPipe: /\|/g, splitPipe: / \|/, slashPipe: /\\\|/g, carriageReturn: /\r\n|\r/g, spaceLine: /^ +$/gm, notSpaceStart: /^\S*/, endingNewline: /\n$/, listItemRegex: (u3) => new RegExp(`^( {0,3}${u3})((?:[	 ][^\\n]*)?(?:\\n|$))`), nextBulletRegex: (u3) => new RegExp(`^ {0,${Math.min(3, u3 - 1)}}(?:[*+-]|\\d{1,9}[.)])((?:[ 	][^\\n]*)?(?:\\n|$))`), hrRegex: (u3) => new RegExp(`^ {0,${Math.min(3, u3 - 1)}}((?:- *){3,}|(?:_ *){3,}|(?:\\* *){3,})(?:\\n+|$)`), fencesBeginRegex: (u3) => new RegExp(`^ {0,${Math.min(3, u3 - 1)}}(?:\`\`\`|~~~)`), headingBeginRegex: (u3) => new RegExp(`^ {0,${Math.min(3, u3 - 1)}}#`), htmlBeginRegex: (u3) => new RegExp(`^ {0,${Math.min(3, u3 - 1)}}<(?:[a-z].*>|!--)`, "i"), blockquoteBeginRegex: (u3) => new RegExp(`^ {0,${Math.min(3, u3 - 1)}}>`) };
+  var Re = /^(?:[ \t]*(?:\n|$))+/;
   var Oe = /^((?: {4}| {0,3}\t)[^\n]+(?:\n(?:[ \t]*(?:\n|$))*)?)+/;
-  var we = /^ {0,3}(`{3,}(?=[^`\n]*(?:\n|$))|~{3,})([^\n]*)(?:\n|$)(?:|([\s\S]*?)(?:\n|$))(?: {0,3}\1[~`]* *(?=\n|$)|$)/;
-  var I = /^ {0,3}((?:-[\t ]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})(?:\n+|$)/;
-  var ye = /^ {0,3}(#{1,6})(?=\s|$)(.*)(?:\n+|$)/;
-  var N = / {0,3}(?:[*+-]|\d{1,9}[.)])/;
-  var re = /^(?!bull |blockCode|fences|blockquote|heading|html|table)((?:.|\n(?!\s*?\n|bull |blockCode|fences|blockquote|heading|html|table))+?)\n {0,3}(=+|-+) *(?:\n+|$)/;
-  var se = k(re).replace(/bull/g, N).replace(/blockCode/g, /(?: {4}| {0,3}\t)/).replace(/fences/g, / {0,3}(?:`{3,}|~{3,})/).replace(/blockquote/g, / {0,3}>/).replace(/heading/g, / {0,3}#{1,6}/).replace(/html/g, / {0,3}<[^\n>]+>\n/).replace(/\|table/g, "").getRegex();
-  var Pe = k(re).replace(/bull/g, N).replace(/blockCode/g, /(?: {4}| {0,3}\t)/).replace(/fences/g, / {0,3}(?:`{3,}|~{3,})/).replace(/blockquote/g, / {0,3}>/).replace(/heading/g, / {0,3}#{1,6}/).replace(/html/g, / {0,3}<[^\n>]+>\n/).replace(/table/g, / {0,3}\|?(?:[:\- ]*\|)+[\:\- ]*\n/).getRegex();
-  var Q = /^([^\n]+(?:\n(?!hr|heading|lheading|blockquote|fences|list|html|table| +\n)[^\n]+)*)/;
-  var Se = /^[^\n]+/;
+  var Te = /^ {0,3}(`{3,}(?=[^`\n]*(?:\n|$))|~{3,})([^\n]*)(?:\n|$)(?:|([\s\S]*?)(?:\n|$))(?: {0,3}\1[~`]* *(?=\n|$)|$)/;
+  var C = /^ {0,3}((?:-[\t ]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})(?:\n+|$)/;
+  var we = /^ {0,3}(#{1,6})(?=\s|$)(.*)(?:\n+|$)/;
+  var Q = / {0,3}(?:[*+-]|\d{1,9}[.)])/;
+  var se = /^(?!bull |blockCode|fences|blockquote|heading|html|table)((?:.|\n(?!\s*?\n|bull |blockCode|fences|blockquote|heading|html|table))+?)\n {0,3}(=+|-+) *(?:\n+|$)/;
+  var ie = k(se).replace(/bull/g, Q).replace(/blockCode/g, /(?: {4}| {0,3}\t)/).replace(/fences/g, / {0,3}(?:`{3,}|~{3,})/).replace(/blockquote/g, / {0,3}>/).replace(/heading/g, / {0,3}#{1,6}/).replace(/html/g, / {0,3}<[^\n>]+>\n/).replace(/\|table/g, "").getRegex();
+  var ye = k(se).replace(/bull/g, Q).replace(/blockCode/g, /(?: {4}| {0,3}\t)/).replace(/fences/g, / {0,3}(?:`{3,}|~{3,})/).replace(/blockquote/g, / {0,3}>/).replace(/heading/g, / {0,3}#{1,6}/).replace(/html/g, / {0,3}<[^\n>]+>\n/).replace(/table/g, / {0,3}\|?(?:[:\- ]*\|)+[\:\- ]*\n/).getRegex();
+  var j = /^([^\n]+(?:\n(?!hr|heading|lheading|blockquote|fences|list|html|table| +\n)[^\n]+)*)/;
+  var Pe = /^[^\n]+/;
   var F = /(?!\s*\])(?:\\[\s\S]|[^\[\]\\])+/;
-  var $e = k(/^ {0,3}\[(label)\]: *(?:\n[ \t]*)?([^<\s][^\s]*|<.*?>)(?:(?: +(?:\n[ \t]*)?| *\n[ \t]*)(title))? *(?:\n+|$)/).replace("label", F).replace("title", /(?:"(?:\\"?|[^"\\])*"|'[^'\n]*(?:\n[^'\n]+)*\n?'|\([^()]*\))/).getRegex();
-  var _e = k(/^(bull)([ \t][^\n]+?)?(?:\n|$)/).replace(/bull/g, N).getRegex();
-  var q = "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|meta|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul";
-  var j = /<!--(?:-?>|[\s\S]*?(?:-->|$))/;
-  var Le = k("^ {0,3}(?:<(script|pre|style|textarea)[\\s>][\\s\\S]*?(?:</\\1>[^\\n]*\\n+|$)|comment[^\\n]*(\\n+|$)|<\\?[\\s\\S]*?(?:\\?>\\n*|$)|<![A-Z][\\s\\S]*?(?:>\\n*|$)|<!\\[CDATA\\[[\\s\\S]*?(?:\\]\\]>\\n*|$)|</?(tag)(?: +|\\n|/?>)[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$)|<(?!script|pre|style|textarea)([a-z][\\w-]*)(?:attribute)*? */?>(?=[ \\t]*(?:\\n|$))[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$)|</(?!script|pre|style|textarea)[a-z][\\w-]*\\s*>(?=[ \\t]*(?:\\n|$))[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$))", "i").replace("comment", j).replace("tag", q).replace("attribute", / +[a-zA-Z:_][\w.:-]*(?: *= *"[^"\n]*"| *= *'[^'\n]*'| *= *[^\s"'=<>`]+)?/).getRegex();
-  var ie = k(Q).replace("hr", I).replace("heading", " {0,3}#{1,6}(?:\\s|$)").replace("|lheading", "").replace("|table", "").replace("blockquote", " {0,3}>").replace("fences", " {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~{3,})[^\\n]*\\n").replace("list", " {0,3}(?:[*+-]|1[.)])[ \\t]").replace("html", "</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag", q).getRegex();
-  var Me = k(/^( {0,3}> ?(paragraph|[^\n]*)(?:\n|$))+/).replace("paragraph", ie).getRegex();
-  var U = { blockquote: Me, code: Oe, def: $e, fences: we, heading: ye, hr: I, html: Le, lheading: se, list: _e, newline: Te, paragraph: ie, table: _, text: Se };
-  var te = k("^ *([^\\n ].*)\\n {0,3}((?:\\| *)?:?-+:? *(?:\\| *:?-+:? *)*(?:\\| *)?)(?:\\n((?:(?! *\\n|hr|heading|blockquote|code|fences|list|html).*(?:\\n|$))*)\\n*|$)").replace("hr", I).replace("heading", " {0,3}#{1,6}(?:\\s|$)").replace("blockquote", " {0,3}>").replace("code", "(?: {4}| {0,3}	)[^\\n]").replace("fences", " {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~{3,})[^\\n]*\\n").replace("list", " {0,3}(?:[*+-]|1[.)])[ \\t]").replace("html", "</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag", q).getRegex();
-  var ze = __spreadProps(__spreadValues({}, U), { lheading: Pe, table: te, paragraph: k(Q).replace("hr", I).replace("heading", " {0,3}#{1,6}(?:\\s|$)").replace("|lheading", "").replace("table", te).replace("blockquote", " {0,3}>").replace("fences", " {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~{3,})[^\\n]*\\n").replace("list", " {0,3}(?:[*+-]|1[.)])[ \\t]").replace("html", "</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag", q).getRegex() });
-  var Ce = __spreadProps(__spreadValues({}, U), { html: k(`^ *(?:comment *(?:\\n|\\s*$)|<(tag)[\\s\\S]+?</\\1> *(?:\\n{2,}|\\s*$)|<tag(?:"[^"]*"|'[^']*'|\\s[^'"/>\\s]*)*?/?> *(?:\\n{2,}|\\s*$))`).replace("comment", j).replace(/tag/g, "(?!(?:a|em|strong|small|s|cite|q|dfn|abbr|data|time|code|var|samp|kbd|sub|sup|i|b|u|mark|ruby|rt|rp|bdi|bdo|span|br|wbr|ins|del|img)\\b)\\w+(?!:|[^\\w\\s@]*@)\\b").getRegex(), def: /^ *\[([^\]]+)\]: *<?([^\s>]+)>?(?: +(["(][^\n]+[")]))? *(?:\n+|$)/, heading: /^(#{1,6})(.*)(?:\n+|$)/, fences: _, lheading: /^(.+?)\n {0,3}(=+|-+) *(?:\n+|$)/, paragraph: k(Q).replace("hr", I).replace("heading", ` *#{1,6} *[^
-]`).replace("lheading", se).replace("|table", "").replace("blockquote", " {0,3}>").replace("|fences", "").replace("|list", "").replace("|html", "").replace("|tag", "").getRegex() });
-  var Ae = /^\\([!"#$%&'()*+,\-./:;<=>?@\[\]\\^_`{|}~])/;
+  var Se = k(/^ {0,3}\[(label)\]: *(?:\n[ \t]*)?([^<\s][^\s]*|<.*?>)(?:(?: +(?:\n[ \t]*)?| *\n[ \t]*)(title))? *(?:\n+|$)/).replace("label", F).replace("title", /(?:"(?:\\"?|[^"\\])*"|'[^'\n]*(?:\n[^'\n]+)*\n?'|\([^()]*\))/).getRegex();
+  var $e = k(/^(bull)([ \t][^\n]+?)?(?:\n|$)/).replace(/bull/g, Q).getRegex();
+  var v = "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|meta|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul";
+  var U = /<!--(?:-?>|[\s\S]*?(?:-->|$))/;
+  var _e = k("^ {0,3}(?:<(script|pre|style|textarea)[\\s>][\\s\\S]*?(?:</\\1>[^\\n]*\\n+|$)|comment[^\\n]*(\\n+|$)|<\\?[\\s\\S]*?(?:\\?>\\n*|$)|<![A-Z][\\s\\S]*?(?:>\\n*|$)|<!\\[CDATA\\[[\\s\\S]*?(?:\\]\\]>\\n*|$)|</?(tag)(?: +|\\n|/?>)[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$)|<(?!script|pre|style|textarea)([a-z][\\w-]*)(?:attribute)*? */?>(?=[ \\t]*(?:\\n|$))[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$)|</(?!script|pre|style|textarea)[a-z][\\w-]*\\s*>(?=[ \\t]*(?:\\n|$))[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$))", "i").replace("comment", U).replace("tag", v).replace("attribute", / +[a-zA-Z:_][\w.:-]*(?: *= *"[^"\n]*"| *= *'[^'\n]*'| *= *[^\s"'=<>`]+)?/).getRegex();
+  var oe = k(j).replace("hr", C).replace("heading", " {0,3}#{1,6}(?:\\s|$)").replace("|lheading", "").replace("|table", "").replace("blockquote", " {0,3}>").replace("fences", " {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~{3,})[^\\n]*\\n").replace("list", " {0,3}(?:[*+-]|1[.)])[ \\t]").replace("html", "</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag", v).getRegex();
+  var Le = k(/^( {0,3}> ?(paragraph|[^\n]*)(?:\n|$))+/).replace("paragraph", oe).getRegex();
+  var K = { blockquote: Le, code: Oe, def: Se, fences: Te, heading: we, hr: C, html: _e, lheading: ie, list: $e, newline: Re, paragraph: oe, table: _, text: Pe };
+  var ne = k("^ *([^\\n ].*)\\n {0,3}((?:\\| *)?:?-+:? *(?:\\| *:?-+:? *)*(?:\\| *)?)(?:\\n((?:(?! *\\n|hr|heading|blockquote|code|fences|list|html).*(?:\\n|$))*)\\n*|$)").replace("hr", C).replace("heading", " {0,3}#{1,6}(?:\\s|$)").replace("blockquote", " {0,3}>").replace("code", "(?: {4}| {0,3}	)[^\\n]").replace("fences", " {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~{3,})[^\\n]*\\n").replace("list", " {0,3}(?:[*+-]|1[.)])[ \\t]").replace("html", "</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag", v).getRegex();
+  var Me = __spreadProps(__spreadValues({}, K), { lheading: ye, table: ne, paragraph: k(j).replace("hr", C).replace("heading", " {0,3}#{1,6}(?:\\s|$)").replace("|lheading", "").replace("table", ne).replace("blockquote", " {0,3}>").replace("fences", " {0,3}(?:`{3,}(?=[^`\\n]*\\n)|~{3,})[^\\n]*\\n").replace("list", " {0,3}(?:[*+-]|1[.)])[ \\t]").replace("html", "</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag", v).getRegex() });
+  var ze = __spreadProps(__spreadValues({}, K), { html: k(`^ *(?:comment *(?:\\n|\\s*$)|<(tag)[\\s\\S]+?</\\1> *(?:\\n{2,}|\\s*$)|<tag(?:"[^"]*"|'[^']*'|\\s[^'"/>\\s]*)*?/?> *(?:\\n{2,}|\\s*$))`).replace("comment", U).replace(/tag/g, "(?!(?:a|em|strong|small|s|cite|q|dfn|abbr|data|time|code|var|samp|kbd|sub|sup|i|b|u|mark|ruby|rt|rp|bdi|bdo|span|br|wbr|ins|del|img)\\b)\\w+(?!:|[^\\w\\s@]*@)\\b").getRegex(), def: /^ *\[([^\]]+)\]: *<?([^\s>]+)>?(?: +(["(][^\n]+[")]))? *(?:\n+|$)/, heading: /^(#{1,6})(.*)(?:\n+|$)/, fences: _, lheading: /^(.+?)\n {0,3}(=+|-+) *(?:\n+|$)/, paragraph: k(j).replace("hr", C).replace("heading", ` *#{1,6} *[^
+]`).replace("lheading", ie).replace("|table", "").replace("blockquote", " {0,3}>").replace("|fences", "").replace("|list", "").replace("|html", "").replace("|tag", "").getRegex() });
+  var Ee = /^\\([!"#$%&'()*+,\-./:;<=>?@\[\]\\^_`{|}~])/;
   var Ie = /^(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)/;
-  var oe = /^( {2,}|\\)\n(?!\s*$)/;
-  var Ee = /^(`+|[^`])(?:(?= {2,}\n)|[\s\S]*?(?:(?=[\\<!\[`*_]|\b_|$)|[^ ](?= {2,}\n)))/;
-  var v = /[\p{P}\p{S}]/u;
-  var K = /[\s\p{P}\p{S}]/u;
-  var ae = /[^\s\p{P}\p{S}]/u;
-  var Be = k(/^((?![*_])punctSpace)/, "u").replace(/punctSpace/g, K).getRegex();
+  var ae = /^( {2,}|\\)\n(?!\s*$)/;
+  var Ae = /^(`+|[^`])(?:(?= {2,}\n)|[\s\S]*?(?:(?=[\\<!\[`*_]|\b_|$)|[^ ](?= {2,}\n)))/;
+  var z = /[\p{P}\p{S}]/u;
+  var H = /[\s\p{P}\p{S}]/u;
+  var W = /[^\s\p{P}\p{S}]/u;
+  var Ce = k(/^((?![*_])punctSpace)/, "u").replace(/punctSpace/g, H).getRegex();
   var le = /(?!~)[\p{P}\p{S}]/u;
-  var De = /(?!~)[\s\p{P}\p{S}]/u;
-  var qe = /(?:[^\s\p{P}\p{S}]|~)/u;
-  var ue = /(?![*_])[\p{P}\p{S}]/u;
-  var ve = /(?![*_])[\s\p{P}\p{S}]/u;
-  var Ge = /(?:[^\s\p{P}\p{S}]|[*_])/u;
-  var He = k(/link|precode-code|html/, "g").replace("link", new RegExp("\\[(?:[^\\[\\]`]|(?<a>`+)[^`]+\\k<a>(?!`))*?\\]\\((?:\\\\[\\s\\S]|[^\\\\\\(\\)]|\\((?:\\\\[\\s\\S]|[^\\\\\\(\\)])*\\))*\\)")).replace("precode-", Re ? "(?<!`)()" : "(^^|[^`])").replace("code", new RegExp("(?<b>`+)[^`]+\\k<b>(?!`)")).replace("html", /<(?! )[^<>]*?>/).getRegex();
-  var pe = /^(?:\*+(?:((?!\*)punct)|[^\s*]))|^_+(?:((?!_)punct)|([^\s_]))/;
-  var Ze = k(pe, "u").replace(/punct/g, v).getRegex();
-  var Ne = k(pe, "u").replace(/punct/g, le).getRegex();
-  var ce = "^[^_*]*?__[^_*]*?\\*[^_*]*?(?=__)|[^*]+(?=[^*])|(?!\\*)punct(\\*+)(?=[\\s]|$)|notPunctSpace(\\*+)(?!\\*)(?=punctSpace|$)|(?!\\*)punctSpace(\\*+)(?=notPunctSpace)|[\\s](\\*+)(?!\\*)(?=punct)|(?!\\*)punct(\\*+)(?!\\*)(?=punct)|notPunctSpace(\\*+)(?=notPunctSpace)";
-  var Qe = k(ce, "gu").replace(/notPunctSpace/g, ae).replace(/punctSpace/g, K).replace(/punct/g, v).getRegex();
-  var Fe = k(ce, "gu").replace(/notPunctSpace/g, qe).replace(/punctSpace/g, De).replace(/punct/g, le).getRegex();
-  var je = k("^[^_*]*?\\*\\*[^_*]*?_[^_*]*?(?=\\*\\*)|[^_]+(?=[^_])|(?!_)punct(_+)(?=[\\s]|$)|notPunctSpace(_+)(?!_)(?=punctSpace|$)|(?!_)punctSpace(_+)(?=notPunctSpace)|[\\s](_+)(?!_)(?=punct)|(?!_)punct(_+)(?!_)(?=punct)", "gu").replace(/notPunctSpace/g, ae).replace(/punctSpace/g, K).replace(/punct/g, v).getRegex();
-  var Ue = k(/^~~?(?:((?!~)punct)|[^\s~])/, "u").replace(/punct/g, ue).getRegex();
-  var Ke = "^[^~]+(?=[^~])|(?!~)punct(~~?)(?=[\\s]|$)|notPunctSpace(~~?)(?!~)(?=punctSpace|$)|(?!~)punctSpace(~~?)(?=notPunctSpace)|[\\s](~~?)(?!~)(?=punct)|(?!~)punct(~~?)(?!~)(?=punct)|notPunctSpace(~~?)(?=notPunctSpace)";
-  var We = k(Ke, "gu").replace(/notPunctSpace/g, Ge).replace(/punctSpace/g, ve).replace(/punct/g, ue).getRegex();
-  var Xe = k(/\\(punct)/, "gu").replace(/punct/g, v).getRegex();
-  var Je = k(/^<(scheme:[^\s\x00-\x1f<>]*|email)>/).replace("scheme", /[a-zA-Z][a-zA-Z0-9+.-]{1,31}/).replace("email", /[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+(@)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+(?![-_])/).getRegex();
-  var Ve = k(j).replace("(?:-->|$)", "-->").getRegex();
-  var Ye = k("^comment|^</[a-zA-Z][\\w:-]*\\s*>|^<[a-zA-Z][\\w-]*(?:attribute)*?\\s*/?>|^<\\?[\\s\\S]*?\\?>|^<![a-zA-Z]+\\s[\\s\\S]*?>|^<!\\[CDATA\\[[\\s\\S]*?\\]\\]>").replace("comment", Ve).replace("attribute", /\s+[a-zA-Z:_][\w.:-]*(?:\s*=\s*"[^"]*"|\s*=\s*'[^']*'|\s*=\s*[^\s"'=<>`]+)?/).getRegex();
-  var D = /(?:\[(?:\\[\s\S]|[^\[\]\\])*\]|\\[\s\S]|`+[^`]*?`+(?!`)|[^\[\]\\`])*?/;
-  var et = k(/^!?\[(label)\]\(\s*(href)(?:(?:[ \t]*(?:\n[ \t]*)?)(title))?\s*\)/).replace("label", D).replace("href", /<(?:\\.|[^\n<>\\])+>|[^ \t\n\x00-\x1f]*/).replace("title", /"(?:\\"?|[^"\\])*"|'(?:\\'?|[^'\\])*'|\((?:\\\)?|[^)\\])*\)/).getRegex();
-  var he = k(/^!?\[(label)\]\[(ref)\]/).replace("label", D).replace("ref", F).getRegex();
-  var ke = k(/^!?\[(ref)\](?:\[\])?/).replace("ref", F).getRegex();
-  var tt = k("reflink|nolink(?!\\()", "g").replace("reflink", he).replace("nolink", ke).getRegex();
-  var ne = /[hH][tT][tT][pP][sS]?|[fF][tT][pP]/;
-  var W = { _backpedal: _, anyPunctuation: Xe, autolink: Je, blockSkip: He, br: oe, code: Ie, del: _, delLDelim: _, delRDelim: _, emStrongLDelim: Ze, emStrongRDelimAst: Qe, emStrongRDelimUnd: je, escape: Ae, link: et, nolink: ke, punctuation: Be, reflink: he, reflinkSearch: tt, tag: Ye, text: Ee, url: _ };
-  var nt = __spreadProps(__spreadValues({}, W), { link: k(/^!?\[(label)\]\((.*?)\)/).replace("label", D).getRegex(), reflink: k(/^!?\[(label)\]\s*\[([^\]]*)\]/).replace("label", D).getRegex() });
-  var Z = __spreadProps(__spreadValues({}, W), { emStrongRDelimAst: Fe, emStrongLDelim: Ne, delLDelim: Ue, delRDelim: We, url: k(/^((?:protocol):\/\/|www\.)(?:[a-zA-Z0-9\-]+\.?)+[^\s<]*|^email/).replace("protocol", ne).replace("email", /[A-Za-z0-9._+-]+(@)[a-zA-Z0-9-_]+(?:\.[a-zA-Z0-9-_]*[a-zA-Z0-9])+(?![-_])/).getRegex(), _backpedal: /(?:[^?!.,:;*_'"~()&]+|\([^)]*\)|&(?![a-zA-Z0-9]+;$)|[?!.,:;*_'"~)]+(?!$))+/, del: /^(~~?)(?=[^\s~])((?:\\[\s\S]|[^\\])*?(?:\\[\s\S]|[^\s~\\]))\1(?=[^~]|$)/, text: k(/^([`~]+|[^`~])(?:(?= {2,}\n)|(?=[a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-]+@)|[\s\S]*?(?:(?=[\\<!\[`*~_]|\b_|protocol:\/\/|www\.|$)|[^ ](?= {2,}\n)|[^a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-](?=[a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-]+@)))/).replace("protocol", ne).getRegex() });
-  var rt = __spreadProps(__spreadValues({}, Z), { br: k(oe).replace("{2,}", "*").getRegex(), text: k(Z.text).replace("\\b_", "\\b_| {2,}\\n").replace(/\{2,\}/g, "*").getRegex() });
-  var E = { normal: U, gfm: ze, pedantic: Ce };
-  var z = { normal: W, gfm: Z, breaks: rt, pedantic: nt };
-  var st = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-  var de = (u3) => st[u3];
-  function O(u3, e) {
+  var Be = /(?!~)[\s\p{P}\p{S}]/u;
+  var De = /(?:[^\s\p{P}\p{S}]|~)/u;
+  var qe = k(/link|precode-code|html/, "g").replace("link", new RegExp("\\[(?:[^\\[\\]`]|(?<a>`+)[^`]+\\k<a>(?!`))*?\\]\\((?:\\\\[\\s\\S]|[^\\\\\\(\\)]|\\((?:\\\\[\\s\\S]|[^\\\\\\(\\)])*\\))*\\)")).replace("precode-", be ? "(?<!`)()" : "(^^|[^`])").replace("code", new RegExp("(?<b>`+)[^`]+\\k<b>(?!`)")).replace("html", /<(?! )[^<>]*?>/).getRegex();
+  var ue = /^(?:\*+(?:((?!\*)punct)|([^\s*]))?)|^_+(?:((?!_)punct)|([^\s_]))?/;
+  var ve = k(ue, "u").replace(/punct/g, z).getRegex();
+  var He = k(ue, "u").replace(/punct/g, le).getRegex();
+  var pe = "^[^_*]*?__[^_*]*?\\*[^_*]*?(?=__)|[^*]+(?=[^*])|(?!\\*)punct(\\*+)(?=[\\s]|$)|notPunctSpace(\\*+)(?!\\*)(?=punctSpace|$)|(?!\\*)punctSpace(\\*+)(?=notPunctSpace)|[\\s](\\*+)(?!\\*)(?=punct)|(?!\\*)punct(\\*+)(?!\\*)(?=punct)|notPunctSpace(\\*+)(?=notPunctSpace)";
+  var Ze = k(pe, "gu").replace(/notPunctSpace/g, W).replace(/punctSpace/g, H).replace(/punct/g, z).getRegex();
+  var Ge = k(pe, "gu").replace(/notPunctSpace/g, De).replace(/punctSpace/g, Be).replace(/punct/g, le).getRegex();
+  var Ne = k("^[^_*]*?\\*\\*[^_*]*?_[^_*]*?(?=\\*\\*)|[^_]+(?=[^_])|(?!_)punct(_+)(?=[\\s]|$)|notPunctSpace(_+)(?!_)(?=punctSpace|$)|(?!_)punctSpace(_+)(?=notPunctSpace)|[\\s](_+)(?!_)(?=punct)|(?!_)punct(_+)(?!_)(?=punct)", "gu").replace(/notPunctSpace/g, W).replace(/punctSpace/g, H).replace(/punct/g, z).getRegex();
+  var Qe = k(/^~~?(?:((?!~)punct)|[^\s~])/, "u").replace(/punct/g, z).getRegex();
+  var je = "^[^~]+(?=[^~])|(?!~)punct(~~?)(?=[\\s]|$)|notPunctSpace(~~?)(?!~)(?=punctSpace|$)|(?!~)punctSpace(~~?)(?=notPunctSpace)|[\\s](~~?)(?!~)(?=punct)|(?!~)punct(~~?)(?!~)(?=punct)|notPunctSpace(~~?)(?=notPunctSpace)";
+  var Fe = k(je, "gu").replace(/notPunctSpace/g, W).replace(/punctSpace/g, H).replace(/punct/g, z).getRegex();
+  var Ue = k(/\\(punct)/, "gu").replace(/punct/g, z).getRegex();
+  var Ke = k(/^<(scheme:[^\s\x00-\x1f<>]*|email)>/).replace("scheme", /[a-zA-Z][a-zA-Z0-9+.-]{1,31}/).replace("email", /[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+(@)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+(?![-_])/).getRegex();
+  var We = k(U).replace("(?:-->|$)", "-->").getRegex();
+  var Xe = k("^comment|^</[a-zA-Z][\\w:-]*\\s*>|^<[a-zA-Z][\\w-]*(?:attribute)*?\\s*/?>|^<\\?[\\s\\S]*?\\?>|^<![a-zA-Z]+\\s[\\s\\S]*?>|^<!\\[CDATA\\[[\\s\\S]*?\\]\\]>").replace("comment", We).replace("attribute", /\s+[a-zA-Z:_][\w.:-]*(?:\s*=\s*"[^"]*"|\s*=\s*'[^']*'|\s*=\s*[^\s"'=<>`]+)?/).getRegex();
+  var q = /(?:\[(?:\\[\s\S]|[^\[\]\\])*\]|\\[\s\S]|`+(?!`)[^`]*?`+(?!`)|``+(?=\])|[^\[\]\\`])*?/;
+  var Je = k(/^!?\[(label)\]\(\s*(href)(?:(?:[ \t]+(?:\n[ \t]*)?|\n[ \t]*)(title))?\s*\)/).replace("label", q).replace("href", /<(?:\\.|[^\n<>\\])+>|[^ \t\n\x00-\x1f]*/).replace("title", /"(?:\\"?|[^"\\])*"|'(?:\\'?|[^'\\])*'|\((?:\\\)?|[^)\\])*\)/).getRegex();
+  var ce = k(/^!?\[(label)\]\[(ref)\]/).replace("label", q).replace("ref", F).getRegex();
+  var he = k(/^!?\[(ref)\](?:\[\])?/).replace("ref", F).getRegex();
+  var Ve = k("reflink|nolink(?!\\()", "g").replace("reflink", ce).replace("nolink", he).getRegex();
+  var re = /[hH][tT][tT][pP][sS]?|[fF][tT][pP]/;
+  var X = { _backpedal: _, anyPunctuation: Ue, autolink: Ke, blockSkip: qe, br: ae, code: Ie, del: _, delLDelim: _, delRDelim: _, emStrongLDelim: ve, emStrongRDelimAst: Ze, emStrongRDelimUnd: Ne, escape: Ee, link: Je, nolink: he, punctuation: Ce, reflink: ce, reflinkSearch: Ve, tag: Xe, text: Ae, url: _ };
+  var Ye = __spreadProps(__spreadValues({}, X), { link: k(/^!?\[(label)\]\((.*?)\)/).replace("label", q).getRegex(), reflink: k(/^!?\[(label)\]\s*\[([^\]]*)\]/).replace("label", q).getRegex() });
+  var N = __spreadProps(__spreadValues({}, X), { emStrongRDelimAst: Ge, emStrongLDelim: He, delLDelim: Qe, delRDelim: Fe, url: k(/^((?:protocol):\/\/|www\.)(?:[a-zA-Z0-9\-]+\.?)+[^\s<]*|^email/).replace("protocol", re).replace("email", /[A-Za-z0-9._+-]+(@)[a-zA-Z0-9-_]+(?:\.[a-zA-Z0-9-_]*[a-zA-Z0-9])+(?![-_])/).getRegex(), _backpedal: /(?:[^?!.,:;*_'"~()&]+|\([^)]*\)|&(?![a-zA-Z0-9]+;$)|[?!.,:;*_'"~)]+(?!$))+/, del: /^(~~?)(?=[^\s~])((?:\\[\s\S]|[^\\])*?(?:\\[\s\S]|[^\s~\\]))\1(?=[^~]|$)/, text: k(/^([`~]+|[^`~])(?:(?= {2,}\n)|(?=[a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-]+@)|[\s\S]*?(?:(?=[\\<!\[`*~_]|\b_|protocol:\/\/|www\.|$)|[^ ](?= {2,}\n)|[^a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-](?=[a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-]+@)))/).replace("protocol", re).getRegex() });
+  var et = __spreadProps(__spreadValues({}, N), { br: k(ae).replace("{2,}", "*").getRegex(), text: k(N.text).replace("\\b_", "\\b_| {2,}\\n").replace(/\{2,\}/g, "*").getRegex() });
+  var B = { normal: K, gfm: Me, pedantic: ze };
+  var E = { normal: X, gfm: N, breaks: et, pedantic: Ye };
+  var tt = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  var ke = (u3) => tt[u3];
+  function T(u3, e) {
     if (e) {
       if (m.escapeTest.test(u3))
-        return u3.replace(m.escapeReplace, de);
+        return u3.replace(m.escapeReplace, ke);
     } else if (m.escapeTestNoEncode.test(u3))
-      return u3.replace(m.escapeReplaceNoEncode, de);
+      return u3.replace(m.escapeReplaceNoEncode, ke);
     return u3;
   }
-  function X(u3) {
+  function J(u3) {
     try {
       u3 = encodeURI(u3).replace(m.percentDecode, "%");
     } catch (e) {
@@ -7758,7 +10275,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     }
     return u3;
   }
-  function J(u3, e) {
+  function V(u3, e) {
     var _a2;
     let t = u3.replace(m.findPipe, (i, s, a) => {
       let o = false, l = s;
@@ -7776,7 +10293,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       n[r] = n[r].trim().replace(m.slashPipe, "|");
     return n;
   }
-  function C(u3, e, t) {
+  function I(u3, e, t) {
     let n = u3.length;
     if (n === 0)
       return "";
@@ -7792,7 +10309,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     }
     return u3.slice(0, n - r);
   }
-  function ge(u3, e) {
+  function de(u3, e) {
     if (u3.indexOf(e[1]) === -1)
       return -1;
     let t = 0;
@@ -7805,7 +10322,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         return n;
     return t > 0 ? -2 : -1;
   }
-  function fe(u3, e = 0) {
+  function ge(u3, e = 0) {
     let t = e, n = "";
     for (let r of u3)
       if (r === "	") {
@@ -7815,13 +10332,13 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
         n += r, t++;
     return n;
   }
-  function me(u3, e, t, n, r) {
+  function fe(u3, e, t, n, r) {
     let i = e.href, s = e.title || null, a = u3[1].replace(r.other.outputLinkReplace, "$1");
     n.state.inLink = true;
     let o = { type: u3[0].charAt(0) === "!" ? "image" : "link", raw: t, href: i, title: s, text: a, tokens: n.inlineTokens(a) };
     return n.state.inLink = false, o;
   }
-  function it(u3, e, t) {
+  function nt(u3, e, t) {
     let n = u3.match(t.other.indentCodeCompensation);
     if (n === null)
       return e;
@@ -7841,7 +10358,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       __publicField(this, "options");
       __publicField(this, "rules");
       __publicField(this, "lexer");
-      this.options = e || T;
+      this.options = e || O;
     }
     space(e) {
       let t = this.rules.block.newline.exec(e);
@@ -7852,14 +10369,14 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       let t = this.rules.block.code.exec(e);
       if (t) {
         let n = t[0].replace(this.rules.other.codeRemoveIndent, "");
-        return { type: "code", raw: t[0], codeBlockStyle: "indented", text: this.options.pedantic ? n : C(n, `
+        return { type: "code", raw: t[0], codeBlockStyle: "indented", text: this.options.pedantic ? n : I(n, `
 `) };
       }
     }
     fences(e) {
       let t = this.rules.block.fences.exec(e);
       if (t) {
-        let n = t[0], r = it(n, t[3] || "", this.rules);
+        let n = t[0], r = nt(n, t[3] || "", this.rules);
         return { type: "code", raw: n, lang: t[2] ? t[2].trim().replace(this.rules.inline.anyPunctuation, "$1") : t[2], text: r };
       }
     }
@@ -7868,7 +10385,7 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
       if (t) {
         let n = t[2].trim();
         if (this.rules.other.endingHash.test(n)) {
-          let r = C(n, "#");
+          let r = I(n, "#");
           (this.options.pedantic || !r || this.rules.other.endingSpaceChar.test(r)) && (n = r.trim());
         }
         return { type: "heading", raw: t[0], depth: t[1].length, text: n, tokens: this.lexer.inline(n) };
@@ -7877,13 +10394,13 @@ removing illegal node: "${(childNode.outerHTML || childNode.nodeValue).trim()}"
     hr(e) {
       let t = this.rules.block.hr.exec(e);
       if (t)
-        return { type: "hr", raw: C(t[0], `
+        return { type: "hr", raw: I(t[0], `
 `) };
     }
     blockquote(e) {
       let t = this.rules.block.blockquote.exec(e);
       if (t) {
-        let n = C(t[0], `
+        let n = I(t[0], `
 `).split(`
 `), r = "", i = "", s = [];
         for (; n.length > 0; ) {
@@ -7938,28 +10455,28 @@ ${c}` : c;
           if (!(t = s.exec(e)) || this.rules.block.hr.test(e))
             break;
           p = t[0], e = e.substring(p.length);
-          let d = fe(t[2].split(`
+          let d = ge(t[2].split(`
 `, 1)[0], t[1].length), h = e.split(`
 `, 1)[0], R = !d.trim(), f = 0;
           if (this.options.pedantic ? (f = 2, c = d.trimStart()) : R ? f = t[1].length + 1 : (f = d.search(this.rules.other.nonSpaceChar), f = f > 4 ? 1 : f, c = d.slice(f), f += t[1].length), R && this.rules.other.blankLine.test(h) && (p += h + `
 `, e = e.substring(h.length + 1), l = true), !l) {
-            let S = this.rules.other.nextBulletRegex(f), V = this.rules.other.hrRegex(f), Y = this.rules.other.fencesBeginRegex(f), ee = this.rules.other.headingBeginRegex(f), xe = this.rules.other.htmlBeginRegex(f), be = this.rules.other.blockquoteBeginRegex(f);
+            let S = this.rules.other.nextBulletRegex(f), Y = this.rules.other.hrRegex(f), ee = this.rules.other.fencesBeginRegex(f), te = this.rules.other.headingBeginRegex(f), me = this.rules.other.htmlBeginRegex(f), xe = this.rules.other.blockquoteBeginRegex(f);
             for (; e; ) {
-              let G = e.split(`
+              let Z = e.split(`
 `, 1)[0], A;
-              if (h = G, this.options.pedantic ? (h = h.replace(this.rules.other.listReplaceNesting, "  "), A = h) : A = h.replace(this.rules.other.tabCharGlobal, "    "), Y.test(h) || ee.test(h) || xe.test(h) || be.test(h) || S.test(h) || V.test(h))
+              if (h = Z, this.options.pedantic ? (h = h.replace(this.rules.other.listReplaceNesting, "  "), A = h) : A = h.replace(this.rules.other.tabCharGlobal, "    "), ee.test(h) || te.test(h) || me.test(h) || xe.test(h) || S.test(h) || Y.test(h))
                 break;
               if (A.search(this.rules.other.nonSpaceChar) >= f || !h.trim())
                 c += `
 ` + A.slice(f);
               else {
-                if (R || d.replace(this.rules.other.tabCharGlobal, "    ").search(this.rules.other.nonSpaceChar) >= 4 || Y.test(d) || ee.test(d) || V.test(d))
+                if (R || d.replace(this.rules.other.tabCharGlobal, "    ").search(this.rules.other.nonSpaceChar) >= 4 || ee.test(d) || te.test(d) || Y.test(d))
                   break;
                 c += `
 ` + h;
               }
-              R = !h.trim(), p += G + `
-`, e = e.substring(G.length + 1), d = A.slice(f);
+              R = !h.trim(), p += Z + `
+`, e = e.substring(Z.length + 1), d = A.slice(f);
             }
           }
           i.loose || (a ? i.loose = true : this.rules.other.doubleBlankLine.test(p) && (a = true)), i.items.push({ type: "list_item", raw: p, task: !!this.options.gfm && this.rules.other.listIsTask.test(c), loose: false, text: c, tokens: [] }), i.raw += p;
@@ -8017,7 +10534,7 @@ ${c}` : c;
       let t = this.rules.block.table.exec(e);
       if (!t || !this.rules.other.tableDelimiter.test(t[2]))
         return;
-      let n = J(t[1]), r = t[2].replace(this.rules.other.tableAlignChars, "").split("|"), i = ((_a2 = t[3]) == null ? void 0 : _a2.trim()) ? t[3].replace(this.rules.other.tableRowBlankLine, "").split(`
+      let n = V(t[1]), r = t[2].replace(this.rules.other.tableAlignChars, "").split("|"), i = ((_a2 = t[3]) == null ? void 0 : _a2.trim()) ? t[3].replace(this.rules.other.tableRowBlankLine, "").split(`
 `) : [], s = { type: "table", raw: t[0], header: [], align: [], rows: [] };
       if (n.length === r.length) {
         for (let a of r)
@@ -8025,14 +10542,16 @@ ${c}` : c;
         for (let a = 0; a < n.length; a++)
           s.header.push({ text: n[a], tokens: this.lexer.inline(n[a]), header: true, align: s.align[a] });
         for (let a of i)
-          s.rows.push(J(a, s.header.length).map((o, l) => ({ text: o, tokens: this.lexer.inline(o), header: false, align: s.align[l] })));
+          s.rows.push(V(a, s.header.length).map((o, l) => ({ text: o, tokens: this.lexer.inline(o), header: false, align: s.align[l] })));
         return s;
       }
     }
     lheading(e) {
       let t = this.rules.block.lheading.exec(e);
-      if (t)
-        return { type: "heading", raw: t[0], depth: t[2].charAt(0) === "=" ? 1 : 2, text: t[1], tokens: this.lexer.inline(t[1]) };
+      if (t) {
+        let n = t[1].trim();
+        return { type: "heading", raw: t[0], depth: t[2].charAt(0) === "=" ? 1 : 2, text: n, tokens: this.lexer.inline(n) };
+      }
     }
     paragraph(e) {
       let t = this.rules.block.paragraph.exec(e);
@@ -8064,11 +10583,11 @@ ${c}` : c;
         if (!this.options.pedantic && this.rules.other.startAngleBracket.test(n)) {
           if (!this.rules.other.endAngleBracket.test(n))
             return;
-          let s = C(n.slice(0, -1), "\\");
+          let s = I(n.slice(0, -1), "\\");
           if ((n.length - s.length) % 2 === 0)
             return;
         } else {
-          let s = ge(t[2], "()");
+          let s = de(t[2], "()");
           if (s === -2)
             return;
           if (s > -1) {
@@ -8082,7 +10601,7 @@ ${c}` : c;
           s && (r = s[1], i = s[3]);
         } else
           i = t[3] ? t[3].slice(1, -1) : "";
-        return r = r.trim(), this.rules.other.startAngleBracket.test(r) && (this.options.pedantic && !this.rules.other.endAngleBracket.test(n) ? r = r.slice(1) : r = r.slice(1, -1)), me(t, { href: r && r.replace(this.rules.inline.anyPunctuation, "$1"), title: i && i.replace(this.rules.inline.anyPunctuation, "$1") }, t[0], this.lexer, this.rules);
+        return r = r.trim(), this.rules.other.startAngleBracket.test(r) && (this.options.pedantic && !this.rules.other.endAngleBracket.test(n) ? r = r.slice(1) : r = r.slice(1, -1)), fe(t, { href: r && r.replace(this.rules.inline.anyPunctuation, "$1"), title: i && i.replace(this.rules.inline.anyPunctuation, "$1") }, t[0], this.lexer, this.rules);
       }
     }
     reflink(e, t) {
@@ -8093,16 +10612,16 @@ ${c}` : c;
           let s = n[0].charAt(0);
           return { type: "text", raw: s, text: s };
         }
-        return me(n, i, n[0], this.lexer, this.rules);
+        return fe(n, i, n[0], this.lexer, this.rules);
       }
     }
     emStrong(e, t, n = "") {
       let r = this.rules.inline.emStrongLDelim.exec(e);
-      if (!r || r[3] && n.match(this.rules.other.unicodeAlphaNumeric))
+      if (!r || !r[1] && !r[2] && !r[3] && !r[4] || r[4] && n.match(this.rules.other.unicodeAlphaNumeric))
         return;
-      if (!(r[1] || r[2] || "") || !n || this.rules.inline.punctuation.exec(n)) {
+      if (!(r[1] || r[3] || "") || !n || this.rules.inline.punctuation.exec(n)) {
         let s = [...r[0]].length - 1, a, o, l = s, p = 0, c = r[0][0] === "*" ? this.rules.inline.emStrongRDelimAst : this.rules.inline.emStrongRDelimUnd;
-        for (c.lastIndex = 0, t = t.slice(-1 * e.length + s); (r = c.exec(t)) != null; ) {
+        for (c.lastIndex = 0, t = t.slice(-1 * e.length + s); (r = c.exec(t)) !== null; ) {
           if (a = r[1] || r[2] || r[3] || r[4] || r[5] || r[6], !a)
             continue;
           if (o = [...a].length, r[3] || r[4]) {
@@ -8143,7 +10662,7 @@ ${c}` : c;
         return;
       if (!(r[1] || "") || !n || this.rules.inline.punctuation.exec(n)) {
         let s = [...r[0]].length - 1, a, o, l = s, p = this.rules.inline.delRDelim;
-        for (p.lastIndex = 0, t = t.slice(-1 * e.length + s); (r = p.exec(t)) != null; ) {
+        for (p.lastIndex = 0, t = t.slice(-1 * e.length + s); (r = p.exec(t)) !== null; ) {
           if (a = r[1] || r[2] || r[3] || r[4] || r[5] || r[6], !a || (o = [...a].length, o !== s))
             continue;
           if (r[3] || r[4]) {
@@ -8197,12 +10716,12 @@ ${c}` : c;
       __publicField(this, "state");
       __publicField(this, "inlineQueue");
       __publicField(this, "tokenizer");
-      this.tokens = [], this.tokens.links = /* @__PURE__ */ Object.create(null), this.options = e || T, this.options.tokenizer = this.options.tokenizer || new w(), this.tokenizer = this.options.tokenizer, this.tokenizer.options = this.options, this.tokenizer.lexer = this, this.inlineQueue = [], this.state = { inLink: false, inRawBlock: false, top: true };
-      let t = { other: m, block: E.normal, inline: z.normal };
-      this.options.pedantic ? (t.block = E.pedantic, t.inline = z.pedantic) : this.options.gfm && (t.block = E.gfm, this.options.breaks ? t.inline = z.breaks : t.inline = z.gfm), this.tokenizer.rules = t;
+      this.tokens = [], this.tokens.links = /* @__PURE__ */ Object.create(null), this.options = e || O, this.options.tokenizer = this.options.tokenizer || new w(), this.tokenizer = this.options.tokenizer, this.tokenizer.options = this.options, this.tokenizer.lexer = this, this.inlineQueue = [], this.state = { inLink: false, inRawBlock: false, top: true };
+      let t = { other: m, block: B.normal, inline: E.normal };
+      this.options.pedantic ? (t.block = B.pedantic, t.inline = E.pedantic) : this.options.gfm && (t.block = B.gfm, this.options.breaks ? t.inline = E.breaks : t.inline = E.gfm), this.tokenizer.rules = t;
     }
     static get rules() {
-      return { block: E, inline: z };
+      return { block: B, inline: E };
     }
     static lex(e, t) {
       return new u(t).lex(e);
@@ -8221,7 +10740,7 @@ ${c}` : c;
     }
     blockTokens(e, t = [], n = false) {
       var _a2, _b, _c;
-      for (this.options.pedantic && (e = e.replace(m.tabCharGlobal, "    ").replace(m.spaceLine, "")); e; ) {
+      for (this.tokenizer.lexer = this, this.options.pedantic && (e = e.replace(m.tabCharGlobal, "    ").replace(m.spaceLine, "")); e; ) {
         let r;
         if ((_b = (_a2 = this.options.extensions) == null ? void 0 : _a2.block) == null ? void 0 : _b.some((s) => (r = s.call({ lexer: this }, e, t)) ? (e = e.substring(r.raw.length), t.push(r), true) : false))
           continue;
@@ -8322,17 +10841,18 @@ ${c}` : c;
     }
     inlineTokens(e, t = []) {
       var _a2, _b, _c, _d, _e2, _f;
+      this.tokenizer.lexer = this;
       let n = e, r = null;
       if (this.tokens.links) {
         let o = Object.keys(this.tokens.links);
         if (o.length > 0)
-          for (; (r = this.tokenizer.rules.inline.reflinkSearch.exec(n)) != null; )
+          for (; (r = this.tokenizer.rules.inline.reflinkSearch.exec(n)) !== null; )
             o.includes(r[0].slice(r[0].lastIndexOf("[") + 1, -1)) && (n = n.slice(0, r.index) + "[" + "a".repeat(r[0].length - 2) + "]" + n.slice(this.tokenizer.rules.inline.reflinkSearch.lastIndex));
       }
-      for (; (r = this.tokenizer.rules.inline.anyPunctuation.exec(n)) != null; )
+      for (; (r = this.tokenizer.rules.inline.anyPunctuation.exec(n)) !== null; )
         n = n.slice(0, r.index) + "++" + n.slice(this.tokenizer.rules.inline.anyPunctuation.lastIndex);
       let i;
-      for (; (r = this.tokenizer.rules.inline.blockSkip.exec(n)) != null; )
+      for (; (r = this.tokenizer.rules.inline.blockSkip.exec(n)) !== null; )
         i = r[2] ? r[2].length : 0, n = n.slice(0, r.index + i) + "[" + "a".repeat(r[0].length - i - 2) + "]" + n.slice(this.tokenizer.rules.inline.blockSkip.lastIndex);
       n = (_c = (_b = (_a2 = this.options.hooks) == null ? void 0 : _a2.emStrongMask) == null ? void 0 : _b.call({ lexer: this }, n)) != null ? _c : n;
       let s = false, a = "";
@@ -8412,7 +10932,7 @@ ${c}` : c;
     constructor(e) {
       __publicField(this, "options");
       __publicField(this, "parser");
-      this.options = e || T;
+      this.options = e || O;
     }
     space(e) {
       return "";
@@ -8421,8 +10941,8 @@ ${c}` : c;
       var _a2;
       let r = (_a2 = (t || "").match(m.notSpaceStart)) == null ? void 0 : _a2[0], i = e.replace(m.endingNewline, "") + `
 `;
-      return r ? '<pre><code class="language-' + O(r) + '">' + (n ? i : O(i, true)) + `</code></pre>
-` : "<pre><code>" + (n ? i : O(i, true)) + `</code></pre>
+      return r ? '<pre><code class="language-' + T(r) + '">' + (n ? i : T(i, true)) + `</code></pre>
+` : "<pre><code>" + (n ? i : T(i, true)) + `</code></pre>
 `;
     }
     blockquote({ tokens: e }) {
@@ -8502,7 +11022,7 @@ ${e}</tr>
       return `<em>${this.parser.parseInline(e)}</em>`;
     }
     codespan({ text: e }) {
-      return `<code>${O(e, true)}</code>`;
+      return `<code>${T(e, true)}</code>`;
     }
     br(e) {
       return "<br>";
@@ -8511,24 +11031,24 @@ ${e}</tr>
       return `<del>${this.parser.parseInline(e)}</del>`;
     }
     link({ href: e, title: t, tokens: n }) {
-      let r = this.parser.parseInline(n), i = X(e);
+      let r = this.parser.parseInline(n), i = J(e);
       if (i === null)
         return r;
       e = i;
       let s = '<a href="' + e + '"';
-      return t && (s += ' title="' + O(t) + '"'), s += ">" + r + "</a>", s;
+      return t && (s += ' title="' + T(t) + '"'), s += ">" + r + "</a>", s;
     }
     image({ href: e, title: t, text: n, tokens: r }) {
       r && (n = this.parser.parseInline(r, this.parser.textRenderer));
-      let i = X(e);
+      let i = J(e);
       if (i === null)
-        return O(n);
+        return T(n);
       e = i;
-      let s = `<img src="${e}" alt="${O(n)}"`;
-      return t && (s += ` title="${O(t)}"`), s += ">", s;
+      let s = `<img src="${e}" alt="${T(n)}"`;
+      return t && (s += ` title="${T(t)}"`), s += ">", s;
     }
     text(e) {
-      return "tokens" in e && e.tokens ? this.parser.parseInline(e.tokens) : "escaped" in e && e.escaped ? e.text : O(e.text);
+      return "tokens" in e && e.tokens ? this.parser.parseInline(e.tokens) : "escaped" in e && e.escaped ? e.text : T(e.text);
     }
   };
   var $ = class {
@@ -8568,7 +11088,7 @@ ${e}</tr>
       __publicField(this, "options");
       __publicField(this, "renderer");
       __publicField(this, "textRenderer");
-      this.options = e || T, this.options.renderer = this.options.renderer || new y(), this.renderer = this.options.renderer, this.renderer.options = this.options, this.renderer.parser = this, this.textRenderer = new $();
+      this.options = e || O, this.options.renderer = this.options.renderer || new y(), this.renderer = this.options.renderer, this.renderer.options = this.options, this.renderer.parser = this, this.textRenderer = new $();
     }
     static parse(e, t) {
       return new u2(t).parse(e);
@@ -8578,6 +11098,7 @@ ${e}</tr>
     }
     parse(e) {
       var _a2, _b;
+      this.renderer.parser = this;
       let t = "";
       for (let n = 0; n < e.length; n++) {
         let r = e[n];
@@ -8650,6 +11171,7 @@ ${e}</tr>
     }
     parseInline(e, t = this.renderer) {
       var _a2, _b;
+      this.renderer.parser = this;
       let n = "";
       for (let r = 0; r < e.length; r++) {
         let i = e[r];
@@ -8722,7 +11244,7 @@ ${e}</tr>
     constructor(e) {
       __publicField(this, "options");
       __publicField(this, "block");
-      this.options = e || T;
+      this.options = e || O;
     }
     preprocess(e) {
       return e;
@@ -8736,14 +11258,14 @@ ${e}</tr>
     emStrongMask(e) {
       return e;
     }
-    provideLexer() {
-      return this.block ? x.lex : x.lexInline;
+    provideLexer(e = this.block) {
+      return e ? x.lex : x.lexInline;
     }
-    provideParser() {
-      return this.block ? b.parse : b.parseInline;
+    provideParser(e = this.block) {
+      return e ? b.parse : b.parseInline;
     }
   }, __publicField(_a, "passThroughHooks", /* @__PURE__ */ new Set(["preprocess", "postprocess", "processAllTokens", "emStrongMask"])), __publicField(_a, "passThroughHooksRespectAsync", /* @__PURE__ */ new Set(["preprocess", "postprocess", "processAllTokens"])), _a);
-  var B = class {
+  var D = class {
     constructor(...e) {
       __publicField(this, "defaults", M());
       __publicField(this, "options", this.setOptions);
@@ -8895,16 +11417,16 @@ ${e}</tr>
           return a(new Error("marked(): input parameter is of type " + Object.prototype.toString.call(n) + ", string expected"));
         if (s.hooks && (s.hooks.options = s, s.hooks.block = e), s.async)
           return (async () => {
-            let o = s.hooks ? await s.hooks.preprocess(n) : n, p = await (s.hooks ? await s.hooks.provideLexer() : e ? x.lex : x.lexInline)(o, s), c = s.hooks ? await s.hooks.processAllTokens(p) : p;
+            let o = s.hooks ? await s.hooks.preprocess(n) : n, p = await (s.hooks ? await s.hooks.provideLexer(e) : e ? x.lex : x.lexInline)(o, s), c = s.hooks ? await s.hooks.processAllTokens(p) : p;
             s.walkTokens && await Promise.all(this.walkTokens(c, s.walkTokens));
-            let h = await (s.hooks ? await s.hooks.provideParser() : e ? b.parse : b.parseInline)(c, s);
+            let h = await (s.hooks ? await s.hooks.provideParser(e) : e ? b.parse : b.parseInline)(c, s);
             return s.hooks ? await s.hooks.postprocess(h) : h;
           })().catch(a);
         try {
           s.hooks && (n = s.hooks.preprocess(n));
-          let l = (s.hooks ? s.hooks.provideLexer() : e ? x.lex : x.lexInline)(n, s);
+          let l = (s.hooks ? s.hooks.provideLexer(e) : e ? x.lex : x.lexInline)(n, s);
           s.hooks && (l = s.hooks.processAllTokens(l)), s.walkTokens && this.walkTokens(l, s.walkTokens);
-          let c = (s.hooks ? s.hooks.provideParser() : e ? b.parse : b.parseInline)(l, s);
+          let c = (s.hooks ? s.hooks.provideParser(e) : e ? b.parse : b.parseInline)(l, s);
           return s.hooks && (c = s.hooks.postprocess(c)), c;
         } catch (o) {
           return a(o);
@@ -8915,7 +11437,7 @@ ${e}</tr>
       return (n) => {
         if (n.message += `
 Please report this to https://github.com/markedjs/marked.`, e) {
-          let r = "<p>An error occurred:</p><pre>" + O(n.message + "", true) + "</pre>";
+          let r = "<p>An error occurred:</p><pre>" + T(n.message + "", true) + "</pre>";
           return t ? Promise.resolve(r) : r;
         }
         if (t)
@@ -8924,17 +11446,17 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       };
     }
   };
-  var L = new B();
+  var L = new D();
   function g(u3, e) {
     return L.parse(u3, e);
   }
   g.options = g.setOptions = function(u3) {
-    return L.setOptions(u3), g.defaults = L.defaults, H(g.defaults), g;
+    return L.setOptions(u3), g.defaults = L.defaults, G(g.defaults), g;
   };
   g.getDefaults = M;
-  g.defaults = T;
+  g.defaults = O;
   g.use = function(...u3) {
-    return L.use(...u3), g.defaults = L.defaults, H(g.defaults), g;
+    return L.use(...u3), g.defaults = L.defaults, G(g.defaults), g;
   };
   g.walkTokens = function(u3, e) {
     return L.walkTokens(u3, e);
@@ -8949,104 +11471,207 @@ Please report this to https://github.com/markedjs/marked.`, e) {
   g.Tokenizer = w;
   g.Hooks = P;
   g.parse = g;
-  var Ut = g.options;
-  var Kt = g.setOptions;
-  var Wt = g.use;
-  var Xt = g.walkTokens;
-  var Jt = g.parseInline;
-  var Yt = b.parse;
-  var en = x.lex;
+  var Qt = g.options;
+  var jt = g.setOptions;
+  var Ft = g.use;
+  var Ut = g.walkTokens;
+  var Kt = g.parseInline;
+  var Xt = b.parse;
+  var Jt = x.lex;
 
   // node_modules/dompurify/dist/purify.es.mjs
-  var {
-    entries,
-    setPrototypeOf,
-    isFrozen,
-    getPrototypeOf,
-    getOwnPropertyDescriptor
-  } = Object;
-  var {
-    freeze,
-    seal,
-    create
-  } = Object;
-  var {
-    apply,
-    construct
-  } = typeof Reflect !== "undefined" && Reflect;
-  if (!freeze) {
+  function _OverloadYield(e, d) {
+    this.v = e, this.k = d;
+  }
+  function _arrayLikeToArray(r, a) {
+    (null == a || a > r.length) && (a = r.length);
+    for (var e = 0, n = Array(a); e < a; e++)
+      n[e] = r[e];
+    return n;
+  }
+  function _iterableToArrayLimit(r, t) {
+    var e = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
+    if (Array.isArray(r) && (null == e || e === ("undefined" != typeof Symbol && [][Symbol.iterator]) || e === []["@@iterator"]))
+      return r;
+    if (null != e) {
+      var l, n, i, a, u3 = [], o = true, f = false;
+      try {
+        if (i = (e = e.call(r)).next, 0 === t) {
+          if (Object(e) !== e)
+            return;
+          o = false;
+        } else
+          for (; !(o = (l = i.call(e)).done) && (u3.push(l.value), u3.length !== t); o = true)
+            ;
+      } catch (r2) {
+        f = true, n = r2;
+      } finally {
+        try {
+          if (!o && null != e.return && (a = e.return(), Object(a) !== a))
+            return;
+        } finally {
+          if (f)
+            throw n;
+        }
+      }
+      return u3;
+    }
+  }
+  function _nonIterableRest() {
+    throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
+  }
+  function _slicedToArray(r, e) {
+    return _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest();
+  }
+  function _unsupportedIterableToArray(r, a) {
+    if (r) {
+      if ("string" == typeof r)
+        return _arrayLikeToArray(r, a);
+      var t = {}.toString.call(r).slice(8, -1);
+      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0;
+    }
+  }
+  function AsyncGenerator(e) {
+    var t, n;
+    function resume(t2, n2) {
+      try {
+        var r = e[t2](n2), o = r.value, u3 = o instanceof _OverloadYield;
+        Promise.resolve(u3 ? o.v : o).then(function(n3) {
+          if (u3) {
+            var i = "return" === t2 && o.k ? t2 : "next";
+            if (!o.k || n3.done)
+              return resume(i, n3);
+            n3 = e[i](n3).value;
+          }
+          settle(!!r.done, n3);
+        }, function(e2) {
+          resume("throw", e2);
+        });
+      } catch (e2) {
+        settle(2, e2);
+      }
+    }
+    function settle(e2, r) {
+      2 === e2 ? t.reject(r) : t.resolve({
+        value: r,
+        done: e2
+      }), (t = t.next) ? resume(t.key, t.arg) : n = null;
+    }
+    this._invoke = function(e2, r) {
+      return new Promise(function(o, u3) {
+        var i = {
+          key: e2,
+          arg: r,
+          resolve: o,
+          reject: u3,
+          next: null
+        };
+        n ? n = n.next = i : (t = n = i, resume(e2, r));
+      });
+    }, "function" != typeof e.return && (this.return = void 0);
+  }
+  AsyncGenerator.prototype["function" == typeof Symbol && Symbol.asyncIterator || "@@asyncIterator"] = function() {
+    return this;
+  }, AsyncGenerator.prototype.next = function(e) {
+    return this._invoke("next", e);
+  }, AsyncGenerator.prototype.throw = function(e) {
+    return this._invoke("throw", e);
+  }, AsyncGenerator.prototype.return = function(e) {
+    return this._invoke("return", e);
+  };
+  var entries = Object.entries;
+  var objectKeys = Object.keys;
+  var setPrototypeOf = Object.setPrototypeOf;
+  var isFrozen = Object.isFrozen;
+  var getPrototypeOf = Object.getPrototypeOf;
+  var getOwnPropertyDescriptor = Object.getOwnPropertyDescriptor;
+  var freeze = Object.freeze;
+  var seal = Object.seal;
+  var create = Object.create;
+  var _ref = typeof Reflect !== "undefined" && Reflect;
+  var apply = _ref.apply;
+  var construct = _ref.construct;
+  if (!freeze)
     freeze = function freeze2(x2) {
       return x2;
     };
-  }
-  if (!seal) {
+  if (!seal)
     seal = function seal2(x2) {
       return x2;
     };
-  }
-  if (!apply) {
+  if (!apply)
     apply = function apply2(func, thisArg) {
-      for (var _len = arguments.length, args = new Array(_len > 2 ? _len - 2 : 0), _key = 2; _key < _len; _key++) {
+      for (var _len = arguments.length, args = new Array(_len > 2 ? _len - 2 : 0), _key = 2; _key < _len; _key++)
         args[_key - 2] = arguments[_key];
-      }
       return func.apply(thisArg, args);
     };
-  }
-  if (!construct) {
+  if (!construct)
     construct = function construct2(Func) {
-      for (var _len2 = arguments.length, args = new Array(_len2 > 1 ? _len2 - 1 : 0), _key2 = 1; _key2 < _len2; _key2++) {
+      for (var _len2 = arguments.length, args = new Array(_len2 > 1 ? _len2 - 1 : 0), _key2 = 1; _key2 < _len2; _key2++)
         args[_key2 - 1] = arguments[_key2];
-      }
       return new Func(...args);
     };
-  }
   var arrayForEach = unapply(Array.prototype.forEach);
   var arrayLastIndexOf = unapply(Array.prototype.lastIndexOf);
   var arrayPop = unapply(Array.prototype.pop);
   var arrayPush = unapply(Array.prototype.push);
+  var arraySlice = unapply(Array.prototype.slice);
   var arraySplice = unapply(Array.prototype.splice);
+  var arrayIsArray = Array.isArray;
+  var setCreate = unconstruct(Set);
+  var setAdd = unapply(Set.prototype.add);
+  var setHas = unapply(Set.prototype.has);
+  var setDelete = unapply(Set.prototype.delete);
+  var mapCreate = unconstruct(Map);
+  var mapGet = unapply(Map.prototype.get);
+  var mapSet = unapply(Map.prototype.set);
   var stringToLowerCase = unapply(String.prototype.toLowerCase);
   var stringToString = unapply(String.prototype.toString);
   var stringMatch = unapply(String.prototype.match);
   var stringReplace = unapply(String.prototype.replace);
   var stringIndexOf = unapply(String.prototype.indexOf);
   var stringTrim = unapply(String.prototype.trim);
+  var numberToString = unapply(Number.prototype.toString);
+  var booleanToString = unapply(Boolean.prototype.toString);
+  var bigintToString = typeof BigInt === "undefined" ? null : unapply(BigInt.prototype.toString);
+  var symbolToString = typeof Symbol === "undefined" ? null : unapply(Symbol.prototype.toString);
   var objectHasOwnProperty = unapply(Object.prototype.hasOwnProperty);
-  var regExpTest = unapply(RegExp.prototype.test);
+  var objectToString = unapply(Object.prototype.toString);
+  var regExpTestRaw = RegExp.prototype.test;
+  var regExpTest = function regExpTest2(regExp, value) {
+    if (regExp instanceof RegExp)
+      regExp.lastIndex = 0;
+    return apply(regExpTestRaw, regExp, [value]);
+  };
   var typeErrorCreate = unconstruct(TypeError);
   function unapply(func) {
     return function(thisArg) {
-      if (thisArg instanceof RegExp) {
-        thisArg.lastIndex = 0;
-      }
-      for (var _len3 = arguments.length, args = new Array(_len3 > 1 ? _len3 - 1 : 0), _key3 = 1; _key3 < _len3; _key3++) {
+      for (var _len3 = arguments.length, args = new Array(_len3 > 1 ? _len3 - 1 : 0), _key3 = 1; _key3 < _len3; _key3++)
         args[_key3 - 1] = arguments[_key3];
-      }
       return apply(func, thisArg, args);
     };
   }
   function unconstruct(Func) {
     return function() {
-      for (var _len4 = arguments.length, args = new Array(_len4), _key4 = 0; _key4 < _len4; _key4++) {
+      for (var _len4 = arguments.length, args = new Array(_len4), _key4 = 0; _key4 < _len4; _key4++)
         args[_key4] = arguments[_key4];
-      }
       return construct(Func, args);
     };
   }
   function addToSet(set, array) {
     let transformCaseFunc = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : stringToLowerCase;
-    if (setPrototypeOf) {
+    if (setPrototypeOf)
       setPrototypeOf(set, null);
-    }
+    if (!arrayIsArray(array))
+      return set;
     let l = array.length;
     while (l--) {
       let element = array[l];
       if (typeof element === "string") {
         const lcElement = transformCaseFunc(element);
         if (lcElement !== element) {
-          if (!isFrozen(array)) {
+          if (!isFrozen(array))
             array[l] = lcElement;
-          }
           element = lcElement;
         }
       }
@@ -9055,40 +11680,74 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     return set;
   }
   function cleanArray(array) {
-    for (let index = 0; index < array.length; index++) {
-      const isPropertyExist = objectHasOwnProperty(array, index);
-      if (!isPropertyExist) {
+    for (let index = 0; index < array.length; index++)
+      if (!objectHasOwnProperty(array, index))
         array[index] = null;
-      }
-    }
     return array;
   }
   function clone2(object) {
     const newObject = create(null);
-    for (const [property, value] of entries(object)) {
-      const isPropertyExist = objectHasOwnProperty(object, property);
-      if (isPropertyExist) {
-        if (Array.isArray(value)) {
+    for (const _ref2 of entries(object)) {
+      var _ref3 = _slicedToArray(_ref2, 2);
+      const property = _ref3[0];
+      const value = _ref3[1];
+      if (objectHasOwnProperty(object, property)) {
+        if (arrayIsArray(value))
           newObject[property] = cleanArray(value);
-        } else if (value && typeof value === "object" && value.constructor === Object) {
+        else if (value && typeof value === "object" && value.constructor === Object)
           newObject[property] = clone2(value);
-        } else {
+        else
           newObject[property] = value;
-        }
       }
     }
     return newObject;
+  }
+  function cloneSet(set) {
+    const newSet = create(null);
+    const keys = objectKeys(set);
+    let l = keys.length;
+    while (l--)
+      newSet[keys[l]] = set[keys[l]];
+    return newSet;
+  }
+  function stringifyValue(value) {
+    switch (typeof value) {
+      case "string":
+        return value;
+      case "number":
+        return numberToString(value);
+      case "boolean":
+        return booleanToString(value);
+      case "bigint":
+        return bigintToString ? bigintToString(value) : "0";
+      case "symbol":
+        return symbolToString ? symbolToString(value) : "Symbol()";
+      case "undefined":
+        return objectToString(value);
+      case "function":
+      case "object": {
+        if (value === null)
+          return objectToString(value);
+        const valueAsRecord = value;
+        const valueToString = lookupGetter(valueAsRecord, "toString");
+        if (typeof valueToString === "function") {
+          const stringified = valueToString(valueAsRecord);
+          return typeof stringified === "string" ? stringified : objectToString(stringified);
+        }
+        return objectToString(value);
+      }
+      default:
+        return objectToString(value);
+    }
   }
   function lookupGetter(object, prop) {
     while (object !== null) {
       const desc = getOwnPropertyDescriptor(object, prop);
       if (desc) {
-        if (desc.get) {
+        if (desc.get)
           return unapply(desc.get);
-        }
-        if (typeof desc.value === "function") {
+        if (typeof desc.value === "function")
           return unapply(desc.value);
-        }
       }
       object = getPrototypeOf(object);
     }
@@ -9097,75 +11756,738 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     }
     return fallbackValue;
   }
-  var html$1 = freeze(["a", "abbr", "acronym", "address", "area", "article", "aside", "audio", "b", "bdi", "bdo", "big", "blink", "blockquote", "body", "br", "button", "canvas", "caption", "center", "cite", "code", "col", "colgroup", "content", "data", "datalist", "dd", "decorator", "del", "details", "dfn", "dialog", "dir", "div", "dl", "dt", "element", "em", "fieldset", "figcaption", "figure", "font", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hgroup", "hr", "html", "i", "img", "input", "ins", "kbd", "label", "legend", "li", "main", "map", "mark", "marquee", "menu", "menuitem", "meter", "nav", "nobr", "ol", "optgroup", "option", "output", "p", "picture", "pre", "progress", "q", "rp", "rt", "ruby", "s", "samp", "search", "section", "select", "shadow", "slot", "small", "source", "spacer", "span", "strike", "strong", "style", "sub", "summary", "sup", "table", "tbody", "td", "template", "textarea", "tfoot", "th", "thead", "time", "tr", "track", "tt", "u", "ul", "var", "video", "wbr"]);
-  var svg$1 = freeze(["svg", "a", "altglyph", "altglyphdef", "altglyphitem", "animatecolor", "animatemotion", "animatetransform", "circle", "clippath", "defs", "desc", "ellipse", "enterkeyhint", "exportparts", "filter", "font", "g", "glyph", "glyphref", "hkern", "image", "inputmode", "line", "lineargradient", "marker", "mask", "metadata", "mpath", "part", "path", "pattern", "polygon", "polyline", "radialgradient", "rect", "stop", "style", "switch", "symbol", "text", "textpath", "title", "tref", "tspan", "view", "vkern"]);
-  var svgFilters = freeze(["feBlend", "feColorMatrix", "feComponentTransfer", "feComposite", "feConvolveMatrix", "feDiffuseLighting", "feDisplacementMap", "feDistantLight", "feDropShadow", "feFlood", "feFuncA", "feFuncB", "feFuncG", "feFuncR", "feGaussianBlur", "feImage", "feMerge", "feMergeNode", "feMorphology", "feOffset", "fePointLight", "feSpecularLighting", "feSpotLight", "feTile", "feTurbulence"]);
-  var svgDisallowed = freeze(["animate", "color-profile", "cursor", "discard", "font-face", "font-face-format", "font-face-name", "font-face-src", "font-face-uri", "foreignobject", "hatch", "hatchpath", "mesh", "meshgradient", "meshpatch", "meshrow", "missing-glyph", "script", "set", "solidcolor", "unknown", "use"]);
-  var mathMl$1 = freeze(["math", "menclose", "merror", "mfenced", "mfrac", "mglyph", "mi", "mlabeledtr", "mmultiscripts", "mn", "mo", "mover", "mpadded", "mphantom", "mroot", "mrow", "ms", "mspace", "msqrt", "mstyle", "msub", "msup", "msubsup", "mtable", "mtd", "mtext", "mtr", "munder", "munderover", "mprescripts"]);
-  var mathMlDisallowed = freeze(["maction", "maligngroup", "malignmark", "mlongdiv", "mscarries", "mscarry", "msgroup", "mstack", "msline", "msrow", "semantics", "annotation", "annotation-xml", "mprescripts", "none"]);
+  function lookupAccessor(object, prop) {
+    while (object !== null) {
+      const desc = getOwnPropertyDescriptor(object, prop);
+      if (desc)
+        return desc.get ? unapply(desc.get) : null;
+      object = getPrototypeOf(object);
+    }
+    return null;
+  }
+  function isRegex(value) {
+    if (!value)
+      return false;
+    try {
+      regExpTest(value, "");
+      return true;
+    } catch (_unused) {
+      return false;
+    }
+  }
+  var html$1 = freeze([
+    "a",
+    "abbr",
+    "acronym",
+    "address",
+    "area",
+    "article",
+    "aside",
+    "audio",
+    "b",
+    "bdi",
+    "bdo",
+    "big",
+    "blink",
+    "blockquote",
+    "body",
+    "br",
+    "button",
+    "canvas",
+    "caption",
+    "center",
+    "cite",
+    "code",
+    "col",
+    "colgroup",
+    "content",
+    "data",
+    "datalist",
+    "dd",
+    "decorator",
+    "del",
+    "details",
+    "dfn",
+    "dialog",
+    "dir",
+    "div",
+    "dl",
+    "dt",
+    "element",
+    "em",
+    "fieldset",
+    "figcaption",
+    "figure",
+    "font",
+    "footer",
+    "form",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "head",
+    "header",
+    "hgroup",
+    "hr",
+    "html",
+    "i",
+    "img",
+    "input",
+    "ins",
+    "kbd",
+    "label",
+    "legend",
+    "li",
+    "main",
+    "map",
+    "mark",
+    "marquee",
+    "menu",
+    "menuitem",
+    "meter",
+    "nav",
+    "nobr",
+    "ol",
+    "optgroup",
+    "option",
+    "output",
+    "p",
+    "picture",
+    "pre",
+    "progress",
+    "q",
+    "rp",
+    "rt",
+    "ruby",
+    "s",
+    "samp",
+    "search",
+    "section",
+    "select",
+    "shadow",
+    "slot",
+    "small",
+    "source",
+    "spacer",
+    "span",
+    "strike",
+    "strong",
+    "style",
+    "sub",
+    "summary",
+    "sup",
+    "table",
+    "tbody",
+    "td",
+    "template",
+    "textarea",
+    "tfoot",
+    "th",
+    "thead",
+    "time",
+    "tr",
+    "track",
+    "tt",
+    "u",
+    "ul",
+    "var",
+    "video",
+    "wbr"
+  ]);
+  var svg$1 = freeze([
+    "svg",
+    "a",
+    "altglyph",
+    "altglyphdef",
+    "altglyphitem",
+    "animatecolor",
+    "animatemotion",
+    "animatetransform",
+    "circle",
+    "clippath",
+    "defs",
+    "desc",
+    "ellipse",
+    "filter",
+    "font",
+    "g",
+    "glyph",
+    "glyphref",
+    "hkern",
+    "image",
+    "line",
+    "lineargradient",
+    "marker",
+    "mask",
+    "metadata",
+    "mpath",
+    "path",
+    "pattern",
+    "polygon",
+    "polyline",
+    "radialgradient",
+    "rect",
+    "stop",
+    "style",
+    "switch",
+    "symbol",
+    "text",
+    "textpath",
+    "title",
+    "tref",
+    "tspan",
+    "view",
+    "vkern"
+  ]);
+  var svgFilters = freeze([
+    "feBlend",
+    "feColorMatrix",
+    "feComponentTransfer",
+    "feComposite",
+    "feConvolveMatrix",
+    "feDiffuseLighting",
+    "feDisplacementMap",
+    "feDistantLight",
+    "feDropShadow",
+    "feFlood",
+    "feFuncA",
+    "feFuncB",
+    "feFuncG",
+    "feFuncR",
+    "feGaussianBlur",
+    "feImage",
+    "feMerge",
+    "feMergeNode",
+    "feMorphology",
+    "feOffset",
+    "fePointLight",
+    "feSpecularLighting",
+    "feSpotLight",
+    "feTile",
+    "feTurbulence"
+  ]);
+  var svgDisallowed = freeze([
+    "animate",
+    "color-profile",
+    "cursor",
+    "discard",
+    "font-face",
+    "font-face-format",
+    "font-face-name",
+    "font-face-src",
+    "font-face-uri",
+    "foreignobject",
+    "hatch",
+    "hatchpath",
+    "mesh",
+    "meshgradient",
+    "meshpatch",
+    "meshrow",
+    "missing-glyph",
+    "script",
+    "set",
+    "solidcolor",
+    "unknown",
+    "use"
+  ]);
+  var mathMl$1 = freeze([
+    "math",
+    "menclose",
+    "merror",
+    "mfenced",
+    "mfrac",
+    "mglyph",
+    "mi",
+    "mlabeledtr",
+    "mmultiscripts",
+    "mn",
+    "mo",
+    "mover",
+    "mpadded",
+    "mphantom",
+    "mroot",
+    "mrow",
+    "ms",
+    "mspace",
+    "msqrt",
+    "mstyle",
+    "msub",
+    "msup",
+    "msubsup",
+    "mtable",
+    "mtd",
+    "mtext",
+    "mtr",
+    "munder",
+    "munderover",
+    "mprescripts"
+  ]);
+  var mathMlDisallowed = freeze([
+    "maction",
+    "maligngroup",
+    "malignmark",
+    "mlongdiv",
+    "mscarries",
+    "mscarry",
+    "msgroup",
+    "mstack",
+    "msline",
+    "msrow",
+    "semantics",
+    "annotation",
+    "annotation-xml",
+    "mprescripts",
+    "none"
+  ]);
   var text = freeze(["#text"]);
-  var html = freeze(["accept", "action", "align", "alt", "autocapitalize", "autocomplete", "autopictureinpicture", "autoplay", "background", "bgcolor", "border", "capture", "cellpadding", "cellspacing", "checked", "cite", "class", "clear", "color", "cols", "colspan", "controls", "controlslist", "coords", "crossorigin", "datetime", "decoding", "default", "dir", "disabled", "disablepictureinpicture", "disableremoteplayback", "download", "draggable", "enctype", "enterkeyhint", "exportparts", "face", "for", "headers", "height", "hidden", "high", "href", "hreflang", "id", "inert", "inputmode", "integrity", "ismap", "kind", "label", "lang", "list", "loading", "loop", "low", "max", "maxlength", "media", "method", "min", "minlength", "multiple", "muted", "name", "nonce", "noshade", "novalidate", "nowrap", "open", "optimum", "part", "pattern", "placeholder", "playsinline", "popover", "popovertarget", "popovertargetaction", "poster", "preload", "pubdate", "radiogroup", "readonly", "rel", "required", "rev", "reversed", "role", "rows", "rowspan", "spellcheck", "scope", "selected", "shape", "size", "sizes", "slot", "span", "srclang", "start", "src", "srcset", "step", "style", "summary", "tabindex", "title", "translate", "type", "usemap", "valign", "value", "width", "wrap", "xmlns", "slot"]);
-  var svg = freeze(["accent-height", "accumulate", "additive", "alignment-baseline", "amplitude", "ascent", "attributename", "attributetype", "azimuth", "basefrequency", "baseline-shift", "begin", "bias", "by", "class", "clip", "clippathunits", "clip-path", "clip-rule", "color", "color-interpolation", "color-interpolation-filters", "color-profile", "color-rendering", "cx", "cy", "d", "dx", "dy", "diffuseconstant", "direction", "display", "divisor", "dur", "edgemode", "elevation", "end", "exponent", "fill", "fill-opacity", "fill-rule", "filter", "filterunits", "flood-color", "flood-opacity", "font-family", "font-size", "font-size-adjust", "font-stretch", "font-style", "font-variant", "font-weight", "fx", "fy", "g1", "g2", "glyph-name", "glyphref", "gradientunits", "gradienttransform", "height", "href", "id", "image-rendering", "in", "in2", "intercept", "k", "k1", "k2", "k3", "k4", "kerning", "keypoints", "keysplines", "keytimes", "lang", "lengthadjust", "letter-spacing", "kernelmatrix", "kernelunitlength", "lighting-color", "local", "marker-end", "marker-mid", "marker-start", "markerheight", "markerunits", "markerwidth", "maskcontentunits", "maskunits", "max", "mask", "mask-type", "media", "method", "mode", "min", "name", "numoctaves", "offset", "operator", "opacity", "order", "orient", "orientation", "origin", "overflow", "paint-order", "path", "pathlength", "patterncontentunits", "patterntransform", "patternunits", "points", "preservealpha", "preserveaspectratio", "primitiveunits", "r", "rx", "ry", "radius", "refx", "refy", "repeatcount", "repeatdur", "restart", "result", "rotate", "scale", "seed", "shape-rendering", "slope", "specularconstant", "specularexponent", "spreadmethod", "startoffset", "stddeviation", "stitchtiles", "stop-color", "stop-opacity", "stroke-dasharray", "stroke-dashoffset", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-opacity", "stroke", "stroke-width", "style", "surfacescale", "systemlanguage", "tabindex", "tablevalues", "targetx", "targety", "transform", "transform-origin", "text-anchor", "text-decoration", "text-rendering", "textlength", "type", "u1", "u2", "unicode", "values", "viewbox", "visibility", "version", "vert-adv-y", "vert-origin-x", "vert-origin-y", "width", "word-spacing", "wrap", "writing-mode", "xchannelselector", "ychannelselector", "x", "x1", "x2", "xmlns", "y", "y1", "y2", "z", "zoomandpan"]);
-  var mathMl = freeze(["accent", "accentunder", "align", "bevelled", "close", "columnsalign", "columnlines", "columnspan", "denomalign", "depth", "dir", "display", "displaystyle", "encoding", "fence", "frame", "height", "href", "id", "largeop", "length", "linethickness", "lspace", "lquote", "mathbackground", "mathcolor", "mathsize", "mathvariant", "maxsize", "minsize", "movablelimits", "notation", "numalign", "open", "rowalign", "rowlines", "rowspacing", "rowspan", "rspace", "rquote", "scriptlevel", "scriptminsize", "scriptsizemultiplier", "selection", "separator", "separators", "stretchy", "subscriptshift", "supscriptshift", "symmetric", "voffset", "width", "xmlns"]);
-  var xml = freeze(["xlink:href", "xml:id", "xlink:title", "xml:space", "xmlns:xlink"]);
-  var MUSTACHE_EXPR = seal(/\{\{[\w\W]*|[\w\W]*\}\}/gm);
-  var ERB_EXPR = seal(/<%[\w\W]*|[\w\W]*%>/gm);
-  var TMPLIT_EXPR = seal(/\$\{[\w\W]*/gm);
+  var html = freeze([
+    "accept",
+    "action",
+    "align",
+    "alt",
+    "autocapitalize",
+    "autocomplete",
+    "autopictureinpicture",
+    "autoplay",
+    "background",
+    "bgcolor",
+    "border",
+    "capture",
+    "cellpadding",
+    "cellspacing",
+    "checked",
+    "cite",
+    "class",
+    "clear",
+    "color",
+    "cols",
+    "colspan",
+    "command",
+    "commandfor",
+    "controls",
+    "controlslist",
+    "coords",
+    "crossorigin",
+    "datetime",
+    "decoding",
+    "default",
+    "dir",
+    "disabled",
+    "disablepictureinpicture",
+    "disableremoteplayback",
+    "download",
+    "draggable",
+    "enctype",
+    "enterkeyhint",
+    "exportparts",
+    "face",
+    "for",
+    "headers",
+    "height",
+    "hidden",
+    "high",
+    "href",
+    "hreflang",
+    "id",
+    "inert",
+    "inputmode",
+    "integrity",
+    "ismap",
+    "kind",
+    "label",
+    "lang",
+    "list",
+    "loading",
+    "loop",
+    "low",
+    "max",
+    "maxlength",
+    "media",
+    "method",
+    "min",
+    "minlength",
+    "multiple",
+    "muted",
+    "name",
+    "nonce",
+    "noshade",
+    "novalidate",
+    "nowrap",
+    "open",
+    "optimum",
+    "part",
+    "pattern",
+    "placeholder",
+    "playsinline",
+    "popover",
+    "popovertarget",
+    "popovertargetaction",
+    "poster",
+    "preload",
+    "pubdate",
+    "radiogroup",
+    "readonly",
+    "rel",
+    "required",
+    "rev",
+    "reversed",
+    "role",
+    "rows",
+    "rowspan",
+    "spellcheck",
+    "scope",
+    "selected",
+    "shape",
+    "size",
+    "sizes",
+    "slot",
+    "span",
+    "srclang",
+    "start",
+    "src",
+    "srcset",
+    "step",
+    "style",
+    "summary",
+    "tabindex",
+    "title",
+    "translate",
+    "type",
+    "usemap",
+    "valign",
+    "value",
+    "width",
+    "wrap",
+    "xmlns"
+  ]);
+  var svg = freeze([
+    "accent-height",
+    "accumulate",
+    "additive",
+    "alignment-baseline",
+    "amplitude",
+    "ascent",
+    "attributename",
+    "attributetype",
+    "azimuth",
+    "basefrequency",
+    "baseline-shift",
+    "begin",
+    "bias",
+    "by",
+    "class",
+    "clip",
+    "clippathunits",
+    "clip-path",
+    "clip-rule",
+    "color",
+    "color-interpolation",
+    "color-interpolation-filters",
+    "color-profile",
+    "color-rendering",
+    "cx",
+    "cy",
+    "d",
+    "dx",
+    "dy",
+    "diffuseconstant",
+    "direction",
+    "display",
+    "divisor",
+    "dominant-baseline",
+    "dur",
+    "edgemode",
+    "elevation",
+    "end",
+    "exponent",
+    "fill",
+    "fill-opacity",
+    "fill-rule",
+    "filter",
+    "filterunits",
+    "flood-color",
+    "flood-opacity",
+    "font-family",
+    "font-size",
+    "font-size-adjust",
+    "font-stretch",
+    "font-style",
+    "font-variant",
+    "font-weight",
+    "fx",
+    "fy",
+    "g1",
+    "g2",
+    "glyph-name",
+    "glyphref",
+    "gradientunits",
+    "gradienttransform",
+    "height",
+    "href",
+    "id",
+    "image-rendering",
+    "in",
+    "in2",
+    "intercept",
+    "k",
+    "k1",
+    "k2",
+    "k3",
+    "k4",
+    "kerning",
+    "keypoints",
+    "keysplines",
+    "keytimes",
+    "lang",
+    "lengthadjust",
+    "letter-spacing",
+    "kernelmatrix",
+    "kernelunitlength",
+    "lighting-color",
+    "local",
+    "marker-end",
+    "marker-mid",
+    "marker-start",
+    "markerheight",
+    "markerunits",
+    "markerwidth",
+    "maskcontentunits",
+    "maskunits",
+    "max",
+    "mask",
+    "mask-type",
+    "media",
+    "method",
+    "mode",
+    "min",
+    "name",
+    "numoctaves",
+    "offset",
+    "operator",
+    "opacity",
+    "order",
+    "orient",
+    "orientation",
+    "origin",
+    "overflow",
+    "paint-order",
+    "path",
+    "pathlength",
+    "patterncontentunits",
+    "patterntransform",
+    "patternunits",
+    "pointer-events",
+    "points",
+    "preservealpha",
+    "preserveaspectratio",
+    "primitiveunits",
+    "r",
+    "rx",
+    "ry",
+    "radius",
+    "refx",
+    "refy",
+    "repeatcount",
+    "repeatdur",
+    "restart",
+    "result",
+    "rotate",
+    "scale",
+    "seed",
+    "shape-rendering",
+    "slope",
+    "specularconstant",
+    "specularexponent",
+    "spreadmethod",
+    "startoffset",
+    "stddeviation",
+    "stitchtiles",
+    "stop-color",
+    "stop-opacity",
+    "stroke-dasharray",
+    "stroke-dashoffset",
+    "stroke-linecap",
+    "stroke-linejoin",
+    "stroke-miterlimit",
+    "stroke-opacity",
+    "stroke",
+    "stroke-width",
+    "style",
+    "surfacescale",
+    "systemlanguage",
+    "tabindex",
+    "tablevalues",
+    "targetx",
+    "targety",
+    "transform",
+    "transform-origin",
+    "text-anchor",
+    "text-decoration",
+    "text-orientation",
+    "text-rendering",
+    "textlength",
+    "type",
+    "u1",
+    "u2",
+    "unicode",
+    "values",
+    "vector-effect",
+    "viewbox",
+    "visibility",
+    "version",
+    "vert-adv-y",
+    "vert-origin-x",
+    "vert-origin-y",
+    "width",
+    "word-spacing",
+    "wrap",
+    "writing-mode",
+    "xchannelselector",
+    "ychannelselector",
+    "x",
+    "x1",
+    "x2",
+    "xmlns",
+    "y",
+    "y1",
+    "y2",
+    "z",
+    "zoomandpan"
+  ]);
+  var mathMl = freeze([
+    "accent",
+    "accentunder",
+    "align",
+    "bevelled",
+    "close",
+    "columnalign",
+    "columnlines",
+    "columnspacing",
+    "columnspan",
+    "denomalign",
+    "depth",
+    "dir",
+    "display",
+    "displaystyle",
+    "encoding",
+    "fence",
+    "frame",
+    "height",
+    "href",
+    "id",
+    "largeop",
+    "length",
+    "linethickness",
+    "lquote",
+    "lspace",
+    "mathbackground",
+    "mathcolor",
+    "mathsize",
+    "mathvariant",
+    "maxsize",
+    "minsize",
+    "movablelimits",
+    "notation",
+    "numalign",
+    "open",
+    "rowalign",
+    "rowlines",
+    "rowspacing",
+    "rowspan",
+    "rspace",
+    "rquote",
+    "scriptlevel",
+    "scriptminsize",
+    "scriptsizemultiplier",
+    "selection",
+    "separator",
+    "separators",
+    "stretchy",
+    "subscriptshift",
+    "supscriptshift",
+    "symmetric",
+    "voffset",
+    "width",
+    "xmlns"
+  ]);
+  var xml = freeze([
+    "xlink:href",
+    "xml:id",
+    "xlink:title",
+    "xml:space",
+    "xmlns:xlink"
+  ]);
+  var MUSTACHE_EXPR = seal(/{{[\w\W]*|^[\w\W]*}}/g);
+  var ERB_EXPR = seal(/<%[\w\W]*|^[\w\W]*%>/g);
+  var TMPLIT_EXPR = seal(/\${[\w\W]*/g);
+  var TMPL_MARKER = seal(/{{|}}|\${|<%|%>/);
+  var NON_WHITESPACE = seal(/[^\t\n\f\r ]/);
+  var NUL = seal(/\u0000/g);
   var DATA_ATTR = seal(/^data-[\-\w.\u00B7-\uFFFF]+$/);
   var ARIA_ATTR = seal(/^aria-[\-\w]+$/);
-  var IS_ALLOWED_URI = seal(
-    /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|matrix):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i
-    // eslint-disable-line no-useless-escape
-  );
+  var IS_ALLOWED_URI = seal(/^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|matrix):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i);
   var IS_SCRIPT_OR_DATA = seal(/^(?:\w+script|data):/i);
-  var ATTR_WHITESPACE = seal(
-    /[\u0000-\u0020\u00A0\u1680\u180E\u2000-\u2029\u205F\u3000]/g
-    // eslint-disable-line no-control-regex
-  );
+  var ATTR_WHITESPACE = seal(/[\u0000-\u0020\u00A0\u1680\u180E\u2000-\u2029\u205F\u3000]/g);
   var DOCTYPE_NAME = seal(/^html$/i);
   var CUSTOM_ELEMENT = seal(/^[a-z][.\w]*(-[.\w]+)+$/i);
-  var EXPRESSIONS = /* @__PURE__ */ Object.freeze({
-    __proto__: null,
-    ARIA_ATTR,
-    ATTR_WHITESPACE,
-    CUSTOM_ELEMENT,
-    DATA_ATTR,
-    DOCTYPE_NAME,
-    ERB_EXPR,
-    IS_ALLOWED_URI,
-    IS_SCRIPT_OR_DATA,
-    MUSTACHE_EXPR,
-    TMPLIT_EXPR
-  });
+  var ELEMENT_MARKUP_PROBE = seal(/<[/\w!]/g);
+  var COMMENT_MARKUP_PROBE = seal(/<[/\w]/g);
+  var COMMENT_UNSAFE = seal(/<[/\w]|^-?>|--!?>|<!-$/g);
+  var FALLBACK_TAG_CLOSE = seal(/<\/no(script|embed|frames)/i);
+  var SELF_CLOSING_TAG = seal(/\/>/i);
+  var ATTR_VALUE_BREAKOUT = seal(/((--!?|])>)|<\/(style|script|title|xmp|textarea|noscript|iframe|noembed|noframes)/i);
+  var LEADING_WHITESPACE = seal(/^[\r\n\t ]+/);
   var NODE_TYPE = {
     element: 1,
-    attribute: 2,
     text: 3,
-    cdataSection: 4,
-    entityReference: 5,
-    // Deprecated
-    entityNode: 6,
-    // Deprecated
-    progressingInstruction: 7,
+    processingInstruction: 7,
     comment: 8,
     document: 9,
-    documentType: 10,
-    documentFragment: 11,
-    notation: 12
-    // Deprecated
+    documentFragment: 11
   };
+  var LITERAL_TEXT_ELEMENTS = freeze(addToSet({}, [
+    "style",
+    "script",
+    "xmp",
+    "iframe",
+    "noembed",
+    "noframes",
+    "plaintext",
+    "noscript"
+  ]));
+  var ESCAPABLE_TEXT_ELEMENTS = freeze(addToSet({}, ["textarea", "title"]));
+  var VOID_ELEMENTS = freeze(addToSet({}, [
+    "area",
+    "base",
+    "basefont",
+    "bgsound",
+    "br",
+    "col",
+    "embed",
+    "frame",
+    "hr",
+    "img",
+    "input",
+    "keygen",
+    "link",
+    "meta",
+    "param",
+    "source",
+    "track",
+    "wbr"
+  ]));
   var getGlobal = function getGlobal2() {
     return typeof window === "undefined" ? null : window;
   };
   var _createTrustedTypesPolicy = function _createTrustedTypesPolicy2(trustedTypes, purifyHostElement) {
-    if (typeof trustedTypes !== "object" || typeof trustedTypes.createPolicy !== "function") {
+    if (typeof trustedTypes !== "object" || typeof trustedTypes.createPolicy !== "function")
       return null;
-    }
     let suffix = null;
     const ATTR_NAME = "data-tt-policy-suffix";
-    if (purifyHostElement && purifyHostElement.hasAttribute(ATTR_NAME)) {
+    if (purifyHostElement && purifyHostElement.hasAttribute(ATTR_NAME))
       suffix = purifyHostElement.getAttribute(ATTR_NAME);
-    }
     const policyName = "dompurify" + (suffix ? "#" + suffix : "");
     try {
       return trustedTypes.createPolicy(policyName, {
@@ -9194,93 +12516,115 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       uponSanitizeShadowNode: []
     };
   };
+  var _resolveSetOption = function _resolveSetOption2(cfg, key, fallback, options) {
+    return objectHasOwnProperty(cfg, key) && arrayIsArray(cfg[key]) ? addToSet(options.base ? cloneSet(options.base) : {}, cfg[key], options.transform) : fallback;
+  };
+  var _resolveObjectOption = function _resolveObjectOption2(cfg, key, fallback) {
+    const value = objectHasOwnProperty(cfg, key) ? cfg[key] : void 0;
+    return value && typeof value === "object" ? clone2(value) : fallback;
+  };
   function createDOMPurify() {
     let window2 = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : getGlobal();
     const DOMPurify = (root) => createDOMPurify(root);
-    DOMPurify.version = "3.3.1";
+    DOMPurify.version = "3.5.1";
     DOMPurify.removed = [];
     if (!window2 || !window2.document || window2.document.nodeType !== NODE_TYPE.document || !window2.Element) {
       DOMPurify.isSupported = false;
       return DOMPurify;
     }
-    let {
-      document: document2
-    } = window2;
+    let document2 = window2.document;
     const originalDocument = document2;
     const currentScript = originalDocument.currentScript;
-    const {
-      DocumentFragment,
-      HTMLTemplateElement,
-      Node: Node2,
-      Element,
-      NodeFilter,
-      NamedNodeMap = window2.NamedNodeMap || window2.MozNamedAttrMap,
-      HTMLFormElement: HTMLFormElement2,
-      DOMParser,
-      trustedTypes
-    } = window2;
-    const ElementPrototype = Element.prototype;
-    const cloneNode = lookupGetter(ElementPrototype, "cloneNode");
+    const HTMLTemplateElement2 = window2.HTMLTemplateElement, Node2 = window2.Node, Element2 = window2.Element, NodeFilter = window2.NodeFilter, DOMParser = window2.DOMParser, MutationObserver = window2.MutationObserver, trustedTypes = window2.trustedTypes;
+    const ElementPrototype = Element2.prototype;
     const remove = lookupGetter(ElementPrototype, "remove");
+    const removeChild = lookupGetter(ElementPrototype, "removeChild");
+    const removeAttributeNode = lookupGetter(ElementPrototype, "removeAttributeNode");
     const getNextSibling = lookupGetter(ElementPrototype, "nextSibling");
     const getChildNodes = lookupGetter(ElementPrototype, "childNodes");
     const getParentNode = lookupGetter(ElementPrototype, "parentNode");
-    if (typeof HTMLTemplateElement === "function") {
+    const getShadowRoot = lookupGetter(ElementPrototype, "shadowRoot");
+    const getAttributes = lookupGetter(ElementPrototype, "attributes");
+    const getNodeType = Node2 && Node2.prototype ? lookupGetter(Node2.prototype, "nodeType") : null;
+    const getNodeName = Node2 && Node2.prototype ? lookupGetter(Node2.prototype, "nodeName") : null;
+    const getOwnerDocument = Node2 && Node2.prototype ? lookupGetter(Node2.prototype, "ownerDocument") : null;
+    const _readNodeType = function _readNodeType2(node) {
+      return getNodeType ? getNodeType(node) : node.nodeType;
+    };
+    const _readNodeName = function _readNodeName2(node) {
+      return getNodeName ? getNodeName(node) : node.nodeName;
+    };
+    const getNamespaceURI = lookupAccessor(ElementPrototype, "namespaceURI");
+    const _readNamespaceURI = function _readNamespaceURI2(element) {
+      return getNamespaceURI ? getNamespaceURI(element) : element.namespaceURI;
+    };
+    const _readAttributes = function _readAttributes2(node) {
+      return _readNodeType(node) === NODE_TYPE.element ? getAttributes(node) : null;
+    };
+    if (typeof HTMLTemplateElement2 === "function") {
       const template = document2.createElement("template");
-      if (template.content && template.content.ownerDocument) {
+      if (template.content && template.content.ownerDocument)
         document2 = template.content.ownerDocument;
-      }
     }
     let trustedTypesPolicy;
     let emptyHTML = "";
-    const {
-      implementation,
-      createNodeIterator,
-      createDocumentFragment,
-      getElementsByTagName
-    } = document2;
-    const {
-      importNode
-    } = originalDocument;
+    let defaultTrustedTypesPolicy;
+    let defaultTrustedTypesPolicyResolved = false;
+    let IN_TRUSTED_TYPES_POLICY = 0;
+    const _assertNotInTrustedTypesPolicy = function _assertNotInTrustedTypesPolicy2() {
+      if (IN_TRUSTED_TYPES_POLICY > 0)
+        throw typeErrorCreate('A configured TRUSTED_TYPES_POLICY callback (createHTML or createScriptURL) must not call DOMPurify.sanitize, as that causes infinite recursion. Do not pass a policy whose callbacks wrap DOMPurify as TRUSTED_TYPES_POLICY; see the "DOMPurify and Trusted Types" section of the README.');
+    };
+    const _createTrustedHTML = function _createTrustedHTML2(html2) {
+      _assertNotInTrustedTypesPolicy();
+      IN_TRUSTED_TYPES_POLICY++;
+      try {
+        return trustedTypesPolicy.createHTML(html2);
+      } finally {
+        IN_TRUSTED_TYPES_POLICY--;
+      }
+    };
+    const _signOutput = function _signOutput2(html2) {
+      return trustedTypesPolicy && RETURN_TRUSTED_TYPE ? _createTrustedHTML(html2) : html2;
+    };
+    const _createTrustedScriptURL = function _createTrustedScriptURL2(scriptUrl) {
+      _assertNotInTrustedTypesPolicy();
+      IN_TRUSTED_TYPES_POLICY++;
+      try {
+        return trustedTypesPolicy.createScriptURL(scriptUrl);
+      } finally {
+        IN_TRUSTED_TYPES_POLICY--;
+      }
+    };
+    const _getDefaultTrustedTypesPolicy = function _getDefaultTrustedTypesPolicy2() {
+      if (!defaultTrustedTypesPolicyResolved) {
+        defaultTrustedTypesPolicy = _createTrustedTypesPolicy(trustedTypes, currentScript);
+        defaultTrustedTypesPolicyResolved = true;
+      }
+      return defaultTrustedTypesPolicy;
+    };
+    const _document = document2, implementation = _document.implementation, createNodeIterator = _document.createNodeIterator, createDocumentFragment = _document.createDocumentFragment, getElementsByTagName = _document.getElementsByTagName;
+    const importNode = originalDocument.importNode;
     let hooks = _createHooksMap();
     DOMPurify.isSupported = typeof entries === "function" && typeof getParentNode === "function" && implementation && implementation.createHTMLDocument !== void 0;
-    const {
-      MUSTACHE_EXPR: MUSTACHE_EXPR2,
-      ERB_EXPR: ERB_EXPR2,
-      TMPLIT_EXPR: TMPLIT_EXPR2,
-      DATA_ATTR: DATA_ATTR2,
-      ARIA_ATTR: ARIA_ATTR2,
-      IS_SCRIPT_OR_DATA: IS_SCRIPT_OR_DATA2,
-      ATTR_WHITESPACE: ATTR_WHITESPACE2,
-      CUSTOM_ELEMENT: CUSTOM_ELEMENT2
-    } = EXPRESSIONS;
-    let {
-      IS_ALLOWED_URI: IS_ALLOWED_URI$1
-    } = EXPRESSIONS;
+    const MUSTACHE_EXPR$1 = MUSTACHE_EXPR, ERB_EXPR$1 = ERB_EXPR, TMPLIT_EXPR$1 = TMPLIT_EXPR, DATA_ATTR$1 = DATA_ATTR, ARIA_ATTR$1 = ARIA_ATTR, IS_SCRIPT_OR_DATA$1 = IS_SCRIPT_OR_DATA, ATTR_WHITESPACE$1 = ATTR_WHITESPACE, CUSTOM_ELEMENT$1 = CUSTOM_ELEMENT;
+    let IS_ALLOWED_URI$1 = IS_ALLOWED_URI;
     let ALLOWED_TAGS = null;
-    const DEFAULT_ALLOWED_TAGS = addToSet({}, [...html$1, ...svg$1, ...svgFilters, ...mathMl$1, ...text]);
+    const DEFAULT_ALLOWED_TAGS = addToSet({}, [
+      ...html$1,
+      ...svg$1,
+      ...svgFilters,
+      ...mathMl$1,
+      ...text
+    ]);
     let ALLOWED_ATTR = null;
-    const DEFAULT_ALLOWED_ATTR = addToSet({}, [...html, ...svg, ...mathMl, ...xml]);
-    let CUSTOM_ELEMENT_HANDLING = Object.seal(create(null, {
-      tagNameCheck: {
-        writable: true,
-        configurable: false,
-        enumerable: true,
-        value: null
-      },
-      attributeNameCheck: {
-        writable: true,
-        configurable: false,
-        enumerable: true,
-        value: null
-      },
-      allowCustomizedBuiltInElements: {
-        writable: true,
-        configurable: false,
-        enumerable: true,
-        value: false
-      }
-    }));
+    const DEFAULT_ALLOWED_ATTR = addToSet({}, [
+      ...html,
+      ...svg,
+      ...mathMl,
+      ...xml
+    ]);
+    let CUSTOM_ELEMENT_HANDLING = null;
     let FORBID_TAGS = null;
     let FORBID_ATTR = null;
     const EXTRA_ELEMENT_HANDLING = Object.seal(create(null, {
@@ -9305,6 +12649,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     let SAFE_FOR_XML = true;
     let WHOLE_DOCUMENT = false;
     let SET_CONFIG = false;
+    let SET_CONFIG_ALLOWED_TAGS = null;
+    let SET_CONFIG_ALLOWED_ATTR = null;
     let FORCE_BODY = false;
     let RETURN_DOM = false;
     let RETURN_DOM_FRAGMENT = false;
@@ -9314,53 +12660,125 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     const SANITIZE_NAMED_PROPS_PREFIX = "user-content-";
     let KEEP_CONTENT = true;
     let IN_PLACE = false;
-    let USE_PROFILES = {};
+    let IN_PLACE_VISITED = null;
+    let IN_PLACE_RETURNS = null;
+    let USE_PROFILES = false;
     let FORBID_CONTENTS = null;
-    const DEFAULT_FORBID_CONTENTS = addToSet({}, ["annotation-xml", "audio", "colgroup", "desc", "foreignobject", "head", "iframe", "math", "mi", "mn", "mo", "ms", "mtext", "noembed", "noframes", "noscript", "plaintext", "script", "style", "svg", "template", "thead", "title", "video", "xmp"]);
+    const DEFAULT_FORBID_CONTENTS = addToSet({}, [
+      "annotation-xml",
+      "audio",
+      "colgroup",
+      "desc",
+      "foreignobject",
+      "head",
+      "iframe",
+      "math",
+      "mi",
+      "mn",
+      "mo",
+      "ms",
+      "mtext",
+      "noembed",
+      "noframes",
+      "noscript",
+      "plaintext",
+      "script",
+      "selectedcontent",
+      "style",
+      "svg",
+      "template",
+      "thead",
+      "title",
+      "video",
+      "xmp"
+    ]);
     let DATA_URI_TAGS = null;
-    const DEFAULT_DATA_URI_TAGS = addToSet({}, ["audio", "video", "img", "source", "image", "track"]);
+    const DEFAULT_DATA_URI_TAGS = addToSet({}, [
+      "audio",
+      "video",
+      "img",
+      "source",
+      "image",
+      "track"
+    ]);
     let URI_SAFE_ATTRIBUTES = null;
-    const DEFAULT_URI_SAFE_ATTRIBUTES = addToSet({}, ["alt", "class", "for", "id", "label", "name", "pattern", "placeholder", "role", "summary", "title", "value", "style", "xmlns"]);
+    const DEFAULT_URI_SAFE_ATTRIBUTES = addToSet({}, [
+      "alt",
+      "class",
+      "for",
+      "id",
+      "label",
+      "name",
+      "pattern",
+      "placeholder",
+      "role",
+      "summary",
+      "title",
+      "value",
+      "style",
+      "xmlns"
+    ]);
     const MATHML_NAMESPACE = "http://www.w3.org/1998/Math/MathML";
     const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
     const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
     let NAMESPACE = HTML_NAMESPACE;
     let IS_EMPTY_INPUT = false;
     let ALLOWED_NAMESPACES = null;
-    const DEFAULT_ALLOWED_NAMESPACES = addToSet({}, [MATHML_NAMESPACE, SVG_NAMESPACE, HTML_NAMESPACE], stringToString);
-    let MATHML_TEXT_INTEGRATION_POINTS = addToSet({}, ["mi", "mo", "mn", "ms", "mtext"]);
-    let HTML_INTEGRATION_POINTS = addToSet({}, ["annotation-xml"]);
-    const COMMON_SVG_AND_HTML_ELEMENTS = addToSet({}, ["title", "style", "font", "a", "script"]);
+    const DEFAULT_ALLOWED_NAMESPACES = addToSet({}, [
+      MATHML_NAMESPACE,
+      SVG_NAMESPACE,
+      HTML_NAMESPACE
+    ], stringToString);
+    const DEFAULT_MATHML_TEXT_INTEGRATION_POINTS = freeze(addToSet({}, [
+      "mi",
+      "mo",
+      "mn",
+      "ms",
+      "mtext"
+    ]));
+    let MATHML_TEXT_INTEGRATION_POINTS = null;
+    const DEFAULT_HTML_INTEGRATION_POINTS = freeze(addToSet({}, ["annotation-xml"]));
+    let HTML_INTEGRATION_POINTS = null;
+    const DEFAULT_CUSTOM_ELEMENT_HANDLING = freeze(create(null));
+    const COMMON_SVG_AND_HTML_ELEMENTS = addToSet({}, [
+      "title",
+      "style",
+      "font",
+      "a",
+      "script"
+    ]);
     let PARSER_MEDIA_TYPE = null;
     const SUPPORTED_PARSER_MEDIA_TYPES = ["application/xhtml+xml", "text/html"];
     const DEFAULT_PARSER_MEDIA_TYPE = "text/html";
     let transformCaseFunc = null;
     let CONFIG = null;
+    let ACTIVE_CONFIG = null;
     const formElement = document2.createElement("form");
     const isRegexOrFunction = function isRegexOrFunction2(testValue) {
       return testValue instanceof RegExp || testValue instanceof Function;
     };
     const _parseConfig = function _parseConfig2() {
       let cfg = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : {};
-      if (CONFIG && CONFIG === cfg) {
-        return;
-      }
-      if (!cfg || typeof cfg !== "object") {
+      if (!cfg || typeof cfg !== "object")
         cfg = {};
-      }
       cfg = clone2(cfg);
-      PARSER_MEDIA_TYPE = // eslint-disable-next-line unicorn/prefer-includes
-      SUPPORTED_PARSER_MEDIA_TYPES.indexOf(cfg.PARSER_MEDIA_TYPE) === -1 ? DEFAULT_PARSER_MEDIA_TYPE : cfg.PARSER_MEDIA_TYPE;
+      PARSER_MEDIA_TYPE = SUPPORTED_PARSER_MEDIA_TYPES.indexOf(cfg.PARSER_MEDIA_TYPE) === -1 ? DEFAULT_PARSER_MEDIA_TYPE : cfg.PARSER_MEDIA_TYPE;
       transformCaseFunc = PARSER_MEDIA_TYPE === "application/xhtml+xml" ? stringToString : stringToLowerCase;
-      ALLOWED_TAGS = objectHasOwnProperty(cfg, "ALLOWED_TAGS") ? addToSet({}, cfg.ALLOWED_TAGS, transformCaseFunc) : DEFAULT_ALLOWED_TAGS;
-      ALLOWED_ATTR = objectHasOwnProperty(cfg, "ALLOWED_ATTR") ? addToSet({}, cfg.ALLOWED_ATTR, transformCaseFunc) : DEFAULT_ALLOWED_ATTR;
-      ALLOWED_NAMESPACES = objectHasOwnProperty(cfg, "ALLOWED_NAMESPACES") ? addToSet({}, cfg.ALLOWED_NAMESPACES, stringToString) : DEFAULT_ALLOWED_NAMESPACES;
-      URI_SAFE_ATTRIBUTES = objectHasOwnProperty(cfg, "ADD_URI_SAFE_ATTR") ? addToSet(clone2(DEFAULT_URI_SAFE_ATTRIBUTES), cfg.ADD_URI_SAFE_ATTR, transformCaseFunc) : DEFAULT_URI_SAFE_ATTRIBUTES;
-      DATA_URI_TAGS = objectHasOwnProperty(cfg, "ADD_DATA_URI_TAGS") ? addToSet(clone2(DEFAULT_DATA_URI_TAGS), cfg.ADD_DATA_URI_TAGS, transformCaseFunc) : DEFAULT_DATA_URI_TAGS;
-      FORBID_CONTENTS = objectHasOwnProperty(cfg, "FORBID_CONTENTS") ? addToSet({}, cfg.FORBID_CONTENTS, transformCaseFunc) : DEFAULT_FORBID_CONTENTS;
-      FORBID_TAGS = objectHasOwnProperty(cfg, "FORBID_TAGS") ? addToSet({}, cfg.FORBID_TAGS, transformCaseFunc) : clone2({});
-      FORBID_ATTR = objectHasOwnProperty(cfg, "FORBID_ATTR") ? addToSet({}, cfg.FORBID_ATTR, transformCaseFunc) : clone2({});
-      USE_PROFILES = objectHasOwnProperty(cfg, "USE_PROFILES") ? cfg.USE_PROFILES : false;
+      ALLOWED_TAGS = _resolveSetOption(cfg, "ALLOWED_TAGS", DEFAULT_ALLOWED_TAGS, { transform: transformCaseFunc });
+      ALLOWED_ATTR = _resolveSetOption(cfg, "ALLOWED_ATTR", DEFAULT_ALLOWED_ATTR, { transform: transformCaseFunc });
+      ALLOWED_NAMESPACES = _resolveSetOption(cfg, "ALLOWED_NAMESPACES", DEFAULT_ALLOWED_NAMESPACES, { transform: stringToString });
+      URI_SAFE_ATTRIBUTES = _resolveSetOption(cfg, "ADD_URI_SAFE_ATTR", DEFAULT_URI_SAFE_ATTRIBUTES, {
+        transform: transformCaseFunc,
+        base: DEFAULT_URI_SAFE_ATTRIBUTES
+      });
+      DATA_URI_TAGS = _resolveSetOption(cfg, "ADD_DATA_URI_TAGS", DEFAULT_DATA_URI_TAGS, {
+        transform: transformCaseFunc,
+        base: DEFAULT_DATA_URI_TAGS
+      });
+      FORBID_CONTENTS = _resolveSetOption(cfg, "FORBID_CONTENTS", DEFAULT_FORBID_CONTENTS, { transform: transformCaseFunc });
+      FORBID_TAGS = _resolveSetOption(cfg, "FORBID_TAGS", create(null), { transform: transformCaseFunc });
+      FORBID_ATTR = _resolveSetOption(cfg, "FORBID_ATTR", create(null), { transform: transformCaseFunc });
+      USE_PROFILES = objectHasOwnProperty(cfg, "USE_PROFILES") ? cfg.USE_PROFILES && typeof cfg.USE_PROFILES === "object" ? clone2(cfg.USE_PROFILES) : cfg.USE_PROFILES : false;
       ALLOW_ARIA_ATTR = cfg.ALLOW_ARIA_ATTR !== false;
       ALLOW_DATA_ATTR = cfg.ALLOW_DATA_ATTR !== false;
       ALLOW_UNKNOWN_PROTOCOLS = cfg.ALLOW_UNKNOWN_PROTOCOLS || false;
@@ -9376,29 +12794,28 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       SANITIZE_NAMED_PROPS = cfg.SANITIZE_NAMED_PROPS || false;
       KEEP_CONTENT = cfg.KEEP_CONTENT !== false;
       IN_PLACE = cfg.IN_PLACE || false;
-      IS_ALLOWED_URI$1 = cfg.ALLOWED_URI_REGEXP || IS_ALLOWED_URI;
-      NAMESPACE = cfg.NAMESPACE || HTML_NAMESPACE;
-      MATHML_TEXT_INTEGRATION_POINTS = cfg.MATHML_TEXT_INTEGRATION_POINTS || MATHML_TEXT_INTEGRATION_POINTS;
-      HTML_INTEGRATION_POINTS = cfg.HTML_INTEGRATION_POINTS || HTML_INTEGRATION_POINTS;
-      CUSTOM_ELEMENT_HANDLING = cfg.CUSTOM_ELEMENT_HANDLING || {};
-      if (cfg.CUSTOM_ELEMENT_HANDLING && isRegexOrFunction(cfg.CUSTOM_ELEMENT_HANDLING.tagNameCheck)) {
-        CUSTOM_ELEMENT_HANDLING.tagNameCheck = cfg.CUSTOM_ELEMENT_HANDLING.tagNameCheck;
-      }
-      if (cfg.CUSTOM_ELEMENT_HANDLING && isRegexOrFunction(cfg.CUSTOM_ELEMENT_HANDLING.attributeNameCheck)) {
-        CUSTOM_ELEMENT_HANDLING.attributeNameCheck = cfg.CUSTOM_ELEMENT_HANDLING.attributeNameCheck;
-      }
-      if (cfg.CUSTOM_ELEMENT_HANDLING && typeof cfg.CUSTOM_ELEMENT_HANDLING.allowCustomizedBuiltInElements === "boolean") {
-        CUSTOM_ELEMENT_HANDLING.allowCustomizedBuiltInElements = cfg.CUSTOM_ELEMENT_HANDLING.allowCustomizedBuiltInElements;
-      }
-      if (SAFE_FOR_TEMPLATES) {
+      IS_ALLOWED_URI$1 = isRegex(cfg.ALLOWED_URI_REGEXP) ? cfg.ALLOWED_URI_REGEXP : IS_ALLOWED_URI;
+      NAMESPACE = typeof cfg.NAMESPACE === "string" ? cfg.NAMESPACE : HTML_NAMESPACE;
+      MATHML_TEXT_INTEGRATION_POINTS = _resolveObjectOption(cfg, "MATHML_TEXT_INTEGRATION_POINTS", DEFAULT_MATHML_TEXT_INTEGRATION_POINTS);
+      HTML_INTEGRATION_POINTS = _resolveObjectOption(cfg, "HTML_INTEGRATION_POINTS", DEFAULT_HTML_INTEGRATION_POINTS);
+      const customElementHandling = _resolveObjectOption(cfg, "CUSTOM_ELEMENT_HANDLING", DEFAULT_CUSTOM_ELEMENT_HANDLING);
+      CUSTOM_ELEMENT_HANDLING = create(null);
+      if (objectHasOwnProperty(customElementHandling, "tagNameCheck") && isRegexOrFunction(customElementHandling.tagNameCheck))
+        CUSTOM_ELEMENT_HANDLING.tagNameCheck = customElementHandling.tagNameCheck;
+      if (objectHasOwnProperty(customElementHandling, "attributeNameCheck") && isRegexOrFunction(customElementHandling.attributeNameCheck))
+        CUSTOM_ELEMENT_HANDLING.attributeNameCheck = customElementHandling.attributeNameCheck;
+      if (objectHasOwnProperty(customElementHandling, "allowCustomizedBuiltInElements") && typeof customElementHandling.allowCustomizedBuiltInElements === "boolean")
+        CUSTOM_ELEMENT_HANDLING.allowCustomizedBuiltInElements = customElementHandling.allowCustomizedBuiltInElements;
+      seal(CUSTOM_ELEMENT_HANDLING);
+      if (SAFE_FOR_TEMPLATES)
         ALLOW_DATA_ATTR = false;
-      }
-      if (RETURN_DOM_FRAGMENT) {
+      if (RETURN_DOM_FRAGMENT)
         RETURN_DOM = true;
-      }
       if (USE_PROFILES) {
+        if ((objectHasOwnProperty(cfg, "ALLOWED_TAGS") || objectHasOwnProperty(cfg, "ALLOWED_ATTR")) && typeof console !== "undefined" && typeof console.warn === "function")
+          console.warn("DOMPurify: USE_PROFILES overrides ALLOWED_TAGS and ALLOWED_ATTR. Do not use these options together.");
         ALLOWED_TAGS = addToSet({}, text);
-        ALLOWED_ATTR = [];
+        ALLOWED_ATTR = create(null);
         if (USE_PROFILES.html === true) {
           addToSet(ALLOWED_TAGS, html$1);
           addToSet(ALLOWED_ATTR, html);
@@ -9419,176 +12836,377 @@ Please report this to https://github.com/markedjs/marked.`, e) {
           addToSet(ALLOWED_ATTR, xml);
         }
       }
-      if (cfg.ADD_TAGS) {
-        if (typeof cfg.ADD_TAGS === "function") {
+      EXTRA_ELEMENT_HANDLING.tagCheck = null;
+      EXTRA_ELEMENT_HANDLING.attributeCheck = null;
+      if (objectHasOwnProperty(cfg, "ADD_TAGS")) {
+        if (typeof cfg.ADD_TAGS === "function")
           EXTRA_ELEMENT_HANDLING.tagCheck = cfg.ADD_TAGS;
-        } else {
-          if (ALLOWED_TAGS === DEFAULT_ALLOWED_TAGS) {
-            ALLOWED_TAGS = clone2(ALLOWED_TAGS);
-          }
+        else if (arrayIsArray(cfg.ADD_TAGS)) {
+          if (ALLOWED_TAGS === DEFAULT_ALLOWED_TAGS)
+            ALLOWED_TAGS = cloneSet(ALLOWED_TAGS);
           addToSet(ALLOWED_TAGS, cfg.ADD_TAGS, transformCaseFunc);
         }
       }
-      if (cfg.ADD_ATTR) {
-        if (typeof cfg.ADD_ATTR === "function") {
+      if (objectHasOwnProperty(cfg, "ADD_ATTR")) {
+        if (typeof cfg.ADD_ATTR === "function")
           EXTRA_ELEMENT_HANDLING.attributeCheck = cfg.ADD_ATTR;
-        } else {
-          if (ALLOWED_ATTR === DEFAULT_ALLOWED_ATTR) {
-            ALLOWED_ATTR = clone2(ALLOWED_ATTR);
-          }
+        else if (arrayIsArray(cfg.ADD_ATTR)) {
+          if (ALLOWED_ATTR === DEFAULT_ALLOWED_ATTR)
+            ALLOWED_ATTR = cloneSet(ALLOWED_ATTR);
           addToSet(ALLOWED_ATTR, cfg.ADD_ATTR, transformCaseFunc);
         }
       }
-      if (cfg.ADD_URI_SAFE_ATTR) {
-        addToSet(URI_SAFE_ATTRIBUTES, cfg.ADD_URI_SAFE_ATTR, transformCaseFunc);
-      }
-      if (cfg.FORBID_CONTENTS) {
-        if (FORBID_CONTENTS === DEFAULT_FORBID_CONTENTS) {
-          FORBID_CONTENTS = clone2(FORBID_CONTENTS);
-        }
-        addToSet(FORBID_CONTENTS, cfg.FORBID_CONTENTS, transformCaseFunc);
-      }
-      if (cfg.ADD_FORBID_CONTENTS) {
-        if (FORBID_CONTENTS === DEFAULT_FORBID_CONTENTS) {
-          FORBID_CONTENTS = clone2(FORBID_CONTENTS);
-        }
+      if (objectHasOwnProperty(cfg, "ADD_FORBID_CONTENTS") && arrayIsArray(cfg.ADD_FORBID_CONTENTS)) {
+        if (FORBID_CONTENTS === DEFAULT_FORBID_CONTENTS)
+          FORBID_CONTENTS = cloneSet(FORBID_CONTENTS);
         addToSet(FORBID_CONTENTS, cfg.ADD_FORBID_CONTENTS, transformCaseFunc);
       }
-      if (KEEP_CONTENT) {
+      if (KEEP_CONTENT)
         ALLOWED_TAGS["#text"] = true;
-      }
-      if (WHOLE_DOCUMENT) {
-        addToSet(ALLOWED_TAGS, ["html", "head", "body"]);
-      }
+      if (WHOLE_DOCUMENT)
+        addToSet(ALLOWED_TAGS, [
+          "html",
+          "head",
+          "body"
+        ]);
       if (ALLOWED_TAGS.table) {
-        addToSet(ALLOWED_TAGS, ["tbody"]);
+        ALLOWED_TAGS.tbody = true;
         delete FORBID_TAGS.tbody;
       }
       if (cfg.TRUSTED_TYPES_POLICY) {
-        if (typeof cfg.TRUSTED_TYPES_POLICY.createHTML !== "function") {
+        if (typeof cfg.TRUSTED_TYPES_POLICY.createHTML !== "function")
           throw typeErrorCreate('TRUSTED_TYPES_POLICY configuration option must provide a "createHTML" hook.');
-        }
-        if (typeof cfg.TRUSTED_TYPES_POLICY.createScriptURL !== "function") {
+        if (typeof cfg.TRUSTED_TYPES_POLICY.createScriptURL !== "function")
           throw typeErrorCreate('TRUSTED_TYPES_POLICY configuration option must provide a "createScriptURL" hook.');
-        }
+        const previousTrustedTypesPolicy = trustedTypesPolicy;
         trustedTypesPolicy = cfg.TRUSTED_TYPES_POLICY;
-        emptyHTML = trustedTypesPolicy.createHTML("");
+        try {
+          emptyHTML = _createTrustedHTML("");
+        } catch (error) {
+          trustedTypesPolicy = previousTrustedTypesPolicy;
+          throw error;
+        }
+      } else if (cfg.TRUSTED_TYPES_POLICY === null) {
+        trustedTypesPolicy = void 0;
+        emptyHTML = "";
       } else {
-        if (trustedTypesPolicy === void 0) {
-          trustedTypesPolicy = _createTrustedTypesPolicy(trustedTypes, currentScript);
-        }
-        if (trustedTypesPolicy !== null && typeof emptyHTML === "string") {
-          emptyHTML = trustedTypesPolicy.createHTML("");
-        }
+        if (trustedTypesPolicy === void 0)
+          trustedTypesPolicy = _getDefaultTrustedTypesPolicy();
+        if (trustedTypesPolicy && typeof emptyHTML === "string")
+          emptyHTML = _createTrustedHTML("");
       }
-      if (freeze) {
-        freeze(cfg);
-      }
-      CONFIG = cfg;
+      CONFIG = freeze(cfg);
     };
-    const ALL_SVG_TAGS = addToSet({}, [...svg$1, ...svgFilters, ...svgDisallowed]);
+    const ALL_SVG_TAGS = addToSet({}, [
+      ...svg$1,
+      ...svgFilters,
+      ...svgDisallowed
+    ]);
     const ALL_MATHML_TAGS = addToSet({}, [...mathMl$1, ...mathMlDisallowed]);
-    const _checkValidNamespace = function _checkValidNamespace2(element) {
-      let parent = getParentNode(element);
-      if (!parent || !parent.tagName) {
-        parent = {
-          namespaceURI: NAMESPACE,
-          tagName: "template"
-        };
-      }
-      const tagName = stringToLowerCase(element.tagName);
-      const parentTagName = stringToLowerCase(parent.tagName);
-      if (!ALLOWED_NAMESPACES[element.namespaceURI]) {
+    const _checkSvgNamespace = function _checkSvgNamespace2(tagName, parentNamespace, parentTagName) {
+      if (parentNamespace === HTML_NAMESPACE)
+        return tagName === "svg";
+      if (parentNamespace === MATHML_NAMESPACE)
+        return tagName === "svg" && (parentTagName === "annotation-xml" || MATHML_TEXT_INTEGRATION_POINTS[parentTagName]);
+      return Boolean(ALL_SVG_TAGS[tagName]);
+    };
+    const _checkMathMlNamespace = function _checkMathMlNamespace2(tagName, parentNamespace, parentTagName) {
+      if (parentNamespace === HTML_NAMESPACE)
+        return tagName === "math";
+      if (parentNamespace === SVG_NAMESPACE)
+        return tagName === "math" && HTML_INTEGRATION_POINTS[parentTagName];
+      return Boolean(ALL_MATHML_TAGS[tagName]);
+    };
+    const _checkHtmlNamespace = function _checkHtmlNamespace2(tagName, parentNamespace, parentTagName) {
+      if (parentNamespace === SVG_NAMESPACE && !HTML_INTEGRATION_POINTS[parentTagName])
         return false;
+      if (parentNamespace === MATHML_NAMESPACE && !MATHML_TEXT_INTEGRATION_POINTS[parentTagName])
+        return false;
+      return !ALL_MATHML_TAGS[tagName] && (COMMON_SVG_AND_HTML_ELEMENTS[tagName] || !ALL_SVG_TAGS[tagName]);
+    };
+    const _checkValidNamespace = function _checkValidNamespace2(element) {
+      const elementNamespace = _readNamespaceURI(element);
+      const tagName = stringToLowerCase(_readNodeName(element));
+      const parentNode = getParentNode(element);
+      let parentNamespace = NAMESPACE;
+      let parentTagName = "template";
+      if (parentNode && _readNodeType(parentNode) === NODE_TYPE.element) {
+        parentNamespace = _readNamespaceURI(parentNode);
+        parentTagName = stringToLowerCase(_readNodeName(parentNode));
       }
-      if (element.namespaceURI === SVG_NAMESPACE) {
-        if (parent.namespaceURI === HTML_NAMESPACE) {
-          return tagName === "svg";
-        }
-        if (parent.namespaceURI === MATHML_NAMESPACE) {
-          return tagName === "svg" && (parentTagName === "annotation-xml" || MATHML_TEXT_INTEGRATION_POINTS[parentTagName]);
-        }
-        return Boolean(ALL_SVG_TAGS[tagName]);
-      }
-      if (element.namespaceURI === MATHML_NAMESPACE) {
-        if (parent.namespaceURI === HTML_NAMESPACE) {
-          return tagName === "math";
-        }
-        if (parent.namespaceURI === SVG_NAMESPACE) {
-          return tagName === "math" && HTML_INTEGRATION_POINTS[parentTagName];
-        }
-        return Boolean(ALL_MATHML_TAGS[tagName]);
-      }
-      if (element.namespaceURI === HTML_NAMESPACE) {
-        if (parent.namespaceURI === SVG_NAMESPACE && !HTML_INTEGRATION_POINTS[parentTagName]) {
-          return false;
-        }
-        if (parent.namespaceURI === MATHML_NAMESPACE && !MATHML_TEXT_INTEGRATION_POINTS[parentTagName]) {
-          return false;
-        }
-        return !ALL_MATHML_TAGS[tagName] && (COMMON_SVG_AND_HTML_ELEMENTS[tagName] || !ALL_SVG_TAGS[tagName]);
-      }
-      if (PARSER_MEDIA_TYPE === "application/xhtml+xml" && ALLOWED_NAMESPACES[element.namespaceURI]) {
-        return true;
-      }
-      return false;
+      if (!ALLOWED_NAMESPACES[elementNamespace])
+        return false;
+      if (elementNamespace === SVG_NAMESPACE)
+        return _checkSvgNamespace(tagName, parentNamespace, parentTagName);
+      if (elementNamespace === MATHML_NAMESPACE)
+        return _checkMathMlNamespace(tagName, parentNamespace, parentTagName);
+      if (elementNamespace === HTML_NAMESPACE)
+        return _checkHtmlNamespace(tagName, parentNamespace, parentTagName);
+      return PARSER_MEDIA_TYPE === "application/xhtml+xml";
     };
     const _forceRemove = function _forceRemove2(node) {
-      arrayPush(DOMPurify.removed, {
-        element: node
-      });
+      arrayPush(DOMPurify.removed, { element: node });
+      _unmarkVisited(node);
       try {
         getParentNode(node).removeChild(node);
       } catch (_2) {
         remove(node);
+        if (!getParentNode(node))
+          throw typeErrorCreate("a node selected for removal could not be detached from its tree and cannot be safely returned; refusing to sanitize in place");
       }
     };
-    const _removeAttribute = function _removeAttribute2(name, element) {
+    const _stripAttributeNode = function _stripAttributeNode2(element, attribute, name) {
       try {
-        arrayPush(DOMPurify.removed, {
-          attribute: element.getAttributeNode(name),
-          from: element
-        });
+        removeAttributeNode(element, attribute);
       } catch (_2) {
-        arrayPush(DOMPurify.removed, {
-          attribute: null,
-          from: element
-        });
+        try {
+          element.removeAttribute(name);
+        } catch (_3) {
+        }
       }
-      element.removeAttribute(name);
+    };
+    const _neutralizeRoot = function _neutralizeRoot2(root) {
+      _neutralizeSubtree(root);
+      const childNodes = getChildNodes(root);
+      if (childNodes)
+        arrayForEach(arraySlice(childNodes), (child) => {
+          try {
+            removeChild(root, child);
+          } catch (_2) {
+          }
+        });
+      if (_readNodeType(root) === NODE_TYPE.element)
+        _stripAttributes(root, false);
+    };
+    const _removeAttribute = function _removeAttribute2(name, element, attr) {
+      if (!attr)
+        try {
+          attr = element.getAttributeNode(name);
+        } catch (_2) {
+          attr = null;
+        }
+      arrayPush(DOMPurify.removed, {
+        attribute: attr || null,
+        from: element
+      });
+      if (attr)
+        _stripAttributeNode(element, attr, name);
+      else
+        try {
+          element.removeAttribute(name);
+        } catch (_2) {
+        }
       if (name === "is") {
-        if (RETURN_DOM || RETURN_DOM_FRAGMENT) {
+        if (RETURN_DOM || RETURN_DOM_FRAGMENT)
           try {
             _forceRemove(element);
           } catch (_2) {
           }
-        } else {
+        else
           try {
             element.setAttribute(name, "");
           } catch (_2) {
           }
-        }
       }
+    };
+    const _stripAttributes = function _stripAttributes2(element, keepAllowed) {
+      const attributes = getAttributes(element);
+      if (!attributes)
+        return;
+      for (let i = attributes.length - 1; i >= 0; --i) {
+        const attribute = attributes[i];
+        const name = attribute && attribute.name;
+        if (typeof name === "string" && !(keepAllowed && ALLOWED_ATTR[transformCaseFunc(name)]))
+          _stripAttributeNode(element, attribute, name);
+      }
+    };
+    const _walkTree = function _walkTree2(root, visit) {
+      let intoShadow = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : false;
+      const stack = [root];
+      while (stack.length > 0) {
+        const node = stack.pop();
+        if (visit(node) === false)
+          continue;
+        if (intoShadow && _readNodeType(node) === NODE_TYPE.element) {
+          const shadowRoot = getShadowRoot(node);
+          if (_isDocumentFragment(shadowRoot))
+            stack.push(shadowRoot);
+        }
+        const childNodes = getChildNodes(node);
+        if (childNodes)
+          for (let i = childNodes.length - 1; i >= 0; --i)
+            stack.push(childNodes[i]);
+      }
+    };
+    const _neutralizeSubtree = function _neutralizeSubtree2(root) {
+      _walkTree(root, (node) => {
+        if (_readNodeType(node) === NODE_TYPE.element)
+          _stripAttributes(node, true);
+      });
+    };
+    const _collectLiveNodes = function _collectLiveNodes2(root) {
+      const nodes = [];
+      _walkTree(root, (node) => {
+        nodes.push(node);
+      }, true);
+      return nodes;
+    };
+    const _observeMirrorTargets = function _observeMirrorTargets2(before) {
+      let observer = null;
+      if (!MutationObserver)
+        return observer;
+      arrayForEach(before, (node) => {
+        if (_readNodeType(node) === NODE_TYPE.element && transformCaseFunc(_readNodeName(node)) === "selectedcontent") {
+          observer = observer || new MutationObserver(() => void 0);
+          observer.observe(node, { childList: true });
+        }
+      });
+      return observer;
+    };
+    const _neutralizeMirrorCopies = function _neutralizeMirrorCopies2(observer) {
+      arrayForEach(observer.takeRecords(), (record) => {
+        arrayForEach(record.addedNodes, _neutralizeSubtree);
+        arrayForEach(record.removedNodes, _neutralizeSubtree);
+      });
+      observer.disconnect();
+    };
+    const _neutralizeEscapedElements = function _neutralizeEscapedElements2(root, before) {
+      const reachable = setCreate();
+      arrayForEach(_collectLiveNodes(root), (node) => {
+        if (_readNodeType(node) === NODE_TYPE.element)
+          setAdd(reachable, node);
+      });
+      arrayForEach(before, (node) => {
+        if (_readNodeType(node) === NODE_TYPE.element && !setHas(reachable, node))
+          _stripAttributes(node, true);
+      });
+    };
+    const _neutralizeDiscarded = function _neutralizeDiscarded2(root, before) {
+      let rootRemoved = false;
+      arrayForEach(DOMPurify.removed, (entry) => {
+        if (entry.element) {
+          rootRemoved = rootRemoved || entry.element === root;
+          _neutralizeSubtree(entry.element);
+        }
+      });
+      _neutralizeEscapedElements(root, before);
+      return rootRemoved;
+    };
+    const _failClosed = function _failClosed2(root, before) {
+      _neutralizeRoot(root);
+      _neutralizeDiscarded(root, before);
+    };
+    const MAX_UNVISITED_ROUNDS = 8;
+    const _sanitizeUnvisitedNodes = function _sanitizeUnvisitedNodes2(root, before) {
+      const visited = IN_PLACE_VISITED;
+      let original = null;
+      const getOriginal = () => {
+        if (!original) {
+          original = setCreate();
+          arrayForEach(before, (beforeNode) => {
+            setAdd(original, beforeNode);
+          });
+        }
+        return original;
+      };
+      for (let round = 0; ; round++) {
+        const live = _collectLiveNodes(root);
+        const containers = [root];
+        let pending = false;
+        arrayForEach(live, (node) => {
+          if (_readNodeType(node) === NODE_TYPE.documentFragment)
+            arrayPush(containers, node);
+          else if (!pending && !setHas(visited, node))
+            pending = setHas(getOriginal(), node);
+        });
+        if (!pending)
+          return;
+        if (round >= MAX_UNVISITED_ROUNDS)
+          throw typeErrorCreate("the tree kept changing during in-place sanitization; refusing to return it");
+        arrayForEach(containers, (container, index) => {
+          _sanitizeUnvisitedIn(container, index > 0, root, getOriginal());
+        });
+      }
+    };
+    const _sanitizeUnvisitedIn = function _sanitizeUnvisitedIn2(container, inShadow, root, original) {
+      const iterator = _createNodeIterator(container);
+      let node;
+      while (node = iterator.nextNode()) {
+        if (!setHas(original, node) || setHas(IN_PLACE_VISITED, node))
+          continue;
+        if (inShadow)
+          _executeHooks(hooks.uponSanitizeShadowNode, node, null);
+        _sanitizeNode(node, root);
+      }
+    };
+    const _markVisited = function _markVisited2(node) {
+      if (!IN_PLACE_VISITED)
+        return;
+      setAdd(IN_PLACE_VISITED, node);
+      const returns = mapGet(IN_PLACE_RETURNS, node);
+      if (returns === void 0)
+        return;
+      if (returns >= MAX_UNVISITED_ROUNDS)
+        throw typeErrorCreate("the tree kept changing during in-place sanitization; refusing to return it");
+      mapSet(IN_PLACE_RETURNS, node, returns + 1);
+    };
+    const _unmarkVisited = function _unmarkVisited2(node) {
+      if (!IN_PLACE_VISITED)
+        return;
+      setDelete(IN_PLACE_VISITED, node);
+      if (mapGet(IN_PLACE_RETURNS, node) === void 0)
+        mapSet(IN_PLACE_RETURNS, node, 0);
+    };
+    const _isPatchLinkageAttribute = function _isPatchLinkageAttribute2(lcName, lcTag) {
+      if (!SAFE_FOR_XML)
+        return false;
+      if (lcName === "patchsrc")
+        return true;
+      return lcName === "for" && lcTag !== "label" && lcTag !== "output";
+    };
+    const _neutralizePatchLinkage = function _neutralizePatchLinkage2(root) {
+      if (!SAFE_FOR_XML)
+        return;
+      _walkTree(root, (node) => {
+        const nodeType = _readNodeType(node);
+        if (nodeType === NODE_TYPE.processingInstruction || nodeType === NODE_TYPE.comment && regExpTest(COMMENT_MARKUP_PROBE, node.data)) {
+          try {
+            remove(node);
+          } catch (_2) {
+          }
+          return false;
+        }
+        if (nodeType === NODE_TYPE.element) {
+          const element = node;
+          const lcTag = transformCaseFunc(_readNodeName(node));
+          try {
+            if (element.hasAttribute && element.hasAttribute("patchsrc"))
+              element.removeAttribute("patchsrc");
+            if (element.hasAttribute && element.hasAttribute("for") && _isPatchLinkageAttribute("for", lcTag))
+              element.removeAttribute("for");
+          } catch (_2) {
+          }
+        }
+        return true;
+      });
     };
     const _initDocument = function _initDocument2(dirty) {
       let doc2 = null;
       let leadingWhitespace = null;
-      if (FORCE_BODY) {
+      if (FORCE_BODY)
         dirty = "<remove></remove>" + dirty;
-      } else {
-        const matches = stringMatch(dirty, /^[\r\n\t ]+/);
+      else {
+        const matches = stringMatch(dirty, LEADING_WHITESPACE);
         leadingWhitespace = matches && matches[0];
       }
-      if (PARSER_MEDIA_TYPE === "application/xhtml+xml" && NAMESPACE === HTML_NAMESPACE) {
+      if (PARSER_MEDIA_TYPE === "application/xhtml+xml" && NAMESPACE === HTML_NAMESPACE)
         dirty = '<html xmlns="http://www.w3.org/1999/xhtml"><head></head><body>' + dirty + "</body></html>";
-      }
-      const dirtyPayload = trustedTypesPolicy ? trustedTypesPolicy.createHTML(dirty) : dirty;
-      if (NAMESPACE === HTML_NAMESPACE) {
+      const dirtyPayload = trustedTypesPolicy ? _createTrustedHTML(dirty) : dirty;
+      if (NAMESPACE === HTML_NAMESPACE)
         try {
           doc2 = new DOMParser().parseFromString(dirtyPayload, PARSER_MEDIA_TYPE);
         } catch (_2) {
         }
-      }
       if (!doc2 || !doc2.documentElement) {
         doc2 = implementation.createDocument(NAMESPACE, "template", null);
         try {
@@ -9597,153 +13215,313 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         }
       }
       const body = doc2.body || doc2.documentElement;
-      if (dirty && leadingWhitespace) {
+      if (dirty && leadingWhitespace)
         body.insertBefore(document2.createTextNode(leadingWhitespace), body.childNodes[0] || null);
-      }
-      if (NAMESPACE === HTML_NAMESPACE) {
+      if (NAMESPACE === HTML_NAMESPACE)
         return getElementsByTagName.call(doc2, WHOLE_DOCUMENT ? "html" : "body")[0];
-      }
       return WHOLE_DOCUMENT ? doc2.documentElement : body;
     };
     const _createNodeIterator = function _createNodeIterator2(root) {
-      return createNodeIterator.call(
-        root.ownerDocument || root,
-        root,
-        // eslint-disable-next-line no-bitwise
-        NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_COMMENT | NodeFilter.SHOW_TEXT | NodeFilter.SHOW_PROCESSING_INSTRUCTION | NodeFilter.SHOW_CDATA_SECTION,
-        null
-      );
+      let characterDataOnly = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : false;
+      const doc2 = getOwnerDocument ? getOwnerDocument(root) : root.ownerDocument;
+      return createNodeIterator.call(doc2 || root, root, (characterDataOnly ? 0 : NodeFilter.SHOW_ELEMENT) | NodeFilter.SHOW_COMMENT | NodeFilter.SHOW_TEXT | NodeFilter.SHOW_PROCESSING_INSTRUCTION | NodeFilter.SHOW_CDATA_SECTION, null);
+    };
+    const _stripTemplateExpressions = function _stripTemplateExpressions2(value) {
+      value = stringReplace(value, MUSTACHE_EXPR$1, " ");
+      value = stringReplace(value, ERB_EXPR$1, " ");
+      value = stringReplace(value, TMPLIT_EXPR$1, " ");
+      return value;
+    };
+    const _scrubTemplateExpressions2 = function _scrubTemplateExpressions(node) {
+      var _node$querySelectorAl;
+      _scrubOwnCharacterData(node);
+      const templates = (_node$querySelectorAl = node.querySelectorAll) === null || _node$querySelectorAl === void 0 ? void 0 : _node$querySelectorAl.call(node, "template");
+      if (templates)
+        arrayForEach(templates, (tmpl) => {
+          if (_isDocumentFragment(tmpl.content))
+            _scrubTemplateExpressions2(tmpl.content);
+        });
+    };
+    const TABLE_STRUCTURE = "table,tbody,thead,tfoot,tr,colgroup";
+    const TABLE_CONTENT = addToSet({}, [
+      "caption",
+      "colgroup",
+      "col",
+      "thead",
+      "tbody",
+      "tfoot",
+      "tr",
+      "td",
+      "th",
+      "style",
+      "script",
+      "template"
+    ]);
+    const _fosterTableContent = function _fosterTableContent2(root) {
+      var _root$querySelectorAl;
+      if (PARSER_MEDIA_TYPE === "application/xhtml+xml")
+        return;
+      const structures = (_root$querySelectorAl = root.querySelectorAll) === null || _root$querySelectorAl === void 0 ? void 0 : _root$querySelectorAl.call(root, TABLE_STRUCTURE);
+      if (!structures || structures.length === 0)
+        return;
+      arrayForEach(structures, (structure) => {
+        arrayForEach(arraySlice(getChildNodes(structure)), (child) => {
+          const nodeType = _readNodeType(child);
+          if (!(nodeType === NODE_TYPE.text ? regExpTest(NON_WHITESPACE, child.data) : nodeType === NODE_TYPE.element && !TABLE_CONTENT[stringToLowerCase(_readNodeName(child))]))
+            return;
+          let table = structure;
+          while (table && stringToLowerCase(_readNodeName(table)) !== "table")
+            table = table === root ? null : getParentNode(table);
+          const tableParent = table && table !== root ? getParentNode(table) : null;
+          if (tableParent)
+            try {
+              tableParent.insertBefore(child, table);
+            } catch (_2) {
+            }
+        });
+      });
+    };
+    const _scrubOwnCharacterData = function _scrubOwnCharacterData2(node) {
+      _fosterTableContent(node);
+      node.normalize();
+      const walker = _createNodeIterator(node, true);
+      let previousText = null;
+      let currentNode = walker.nextNode();
+      while (currentNode) {
+        let data = currentNode.data;
+        if (regExpTest(NUL, data)) {
+          data = stringReplace(data, NUL, "");
+          currentNode.data = data;
+        }
+        if (regExpTest(TMPL_MARKER, data)) {
+          data = _stripTemplateExpressions(data);
+          currentNode.data = data;
+        }
+        if (data && _readNodeType(currentNode) === NODE_TYPE.text) {
+          if (previousText) {
+            const tail = previousText.data;
+            const boundary = tail[tail.length - 1] + data[0];
+            if (regExpTest(TMPL_MARKER, boundary))
+              previousText.data = _stripTemplateExpressions(tail + data[0]);
+          }
+          previousText = currentNode;
+        }
+        currentNode = walker.nextNode();
+      }
     };
     const _isClobbered = function _isClobbered2(element) {
-      return element instanceof HTMLFormElement2 && (typeof element.nodeName !== "string" || typeof element.textContent !== "string" || typeof element.removeChild !== "function" || !(element.attributes instanceof NamedNodeMap) || typeof element.removeAttribute !== "function" || typeof element.setAttribute !== "function" || typeof element.namespaceURI !== "string" || typeof element.insertBefore !== "function" || typeof element.hasChildNodes !== "function");
+      const realTagName = getNodeName ? getNodeName(element) : null;
+      if (typeof realTagName !== "string")
+        return false;
+      if (transformCaseFunc(realTagName) !== "form")
+        return false;
+      return typeof element.nodeName !== "string" || typeof element.textContent !== "string" || typeof element.removeChild !== "function" || element.attributes !== getAttributes(element) || typeof element.removeAttribute !== "function" || typeof element.removeAttributeNode !== "function" || typeof element.getAttributeNode !== "function" || typeof element.setAttribute !== "function" || typeof element.namespaceURI !== "string" || typeof element.insertBefore !== "function" || typeof element.hasChildNodes !== "function" || element.nodeType !== getNodeType(element) || element.childNodes !== getChildNodes(element);
+    };
+    const _nodeTypeOf = function _nodeTypeOf2(value) {
+      if (!getNodeType || typeof value !== "object" || value === null)
+        return null;
+      try {
+        const nodeType = getNodeType(value);
+        return typeof nodeType === "number" ? nodeType : null;
+      } catch (_2) {
+        return null;
+      }
+    };
+    const _isDocumentFragment = function _isDocumentFragment2(value) {
+      return _nodeTypeOf(value) === NODE_TYPE.documentFragment;
     };
     const _isNode = function _isNode2(value) {
-      return typeof Node2 === "function" && value instanceof Node2;
+      return _nodeTypeOf(value) !== null;
     };
     function _executeHooks(hooks2, currentNode, data) {
+      if (hooks2.length === 0)
+        return;
       arrayForEach(hooks2, (hook) => {
         hook.call(DOMPurify, currentNode, data, CONFIG);
       });
     }
-    const _sanitizeElements = function _sanitizeElements2(currentNode) {
-      let content = null;
+    const _isMalformedElement = function _isMalformedElement2(currentNode, tagName) {
+      const isVoid = Boolean(VOID_ELEMENTS[tagName]);
+      const literal = Boolean(LITERAL_TEXT_ELEMENTS[tagName]);
+      if (!isVoid && !literal && !ESCAPABLE_TEXT_ELEMENTS[tagName])
+        return false;
+      if (_readNamespaceURI(currentNode) !== HTML_NAMESPACE)
+        return false;
+      if (isVoid)
+        return currentNode.hasChildNodes();
+      if (_isNode(currentNode.firstElementChild))
+        return true;
+      return literal && typeof currentNode.textContent === "string" && regExpTest(ELEMENT_MARKUP_PROBE, currentNode.textContent);
+    };
+    const _isUnsafeNode = function _isUnsafeNode2(currentNode, tagName, nodeType, root) {
+      if (SAFE_FOR_XML && nodeType === NODE_TYPE.element && !(tagName === "body" && getParentNode(currentNode) === root) && currentNode.hasChildNodes() && !_isNode(currentNode.firstElementChild) && regExpTest(ELEMENT_MARKUP_PROBE, currentNode.textContent) && regExpTest(ELEMENT_MARKUP_PROBE, currentNode.innerHTML))
+        return true;
+      if (SAFE_FOR_XML && nodeType === NODE_TYPE.element && _isMalformedElement(currentNode, tagName))
+        return true;
+      if (nodeType === NODE_TYPE.processingInstruction)
+        return true;
+      if (SAFE_FOR_XML && nodeType === NODE_TYPE.comment && regExpTest(COMMENT_UNSAFE, currentNode.data))
+        return true;
+      return false;
+    };
+    const _matchesNameCheck = function _matchesNameCheck2(check, name) {
+      if (check instanceof RegExp)
+        return regExpTest(check, name);
+      if (check instanceof Function) {
+        for (var _len = arguments.length, args = new Array(_len > 2 ? _len - 2 : 0), _key = 2; _key < _len; _key++)
+          args[_key - 2] = arguments[_key];
+        return Boolean(check(name, ...args));
+      }
+      return false;
+    };
+    const _sanitizeDisallowedNode = function _sanitizeDisallowedNode2(currentNode, tagName, root) {
+      if (!FORBID_TAGS[tagName] && _isBasicCustomElement(tagName) && _matchesNameCheck(CUSTOM_ELEMENT_HANDLING.tagNameCheck, tagName))
+        return false;
+      if (KEEP_CONTENT && !FORBID_CONTENTS[tagName] && !FORBID_CONTENTS[stringToLowerCase(tagName)]) {
+        const parentNode = getParentNode(currentNode);
+        const childNodes = getChildNodes(currentNode);
+        if (childNodes && parentNode && currentNode !== root) {
+          const childCount = childNodes.length;
+          for (let i = childCount - 1; i >= 0; --i)
+            parentNode.insertBefore(childNodes[i], getNextSibling(currentNode));
+        }
+      }
+      _forceRemove(currentNode);
+      return true;
+    };
+    const _forkSharedAllowlist = function _forkSharedAllowlist2(hookList, set, defaultSet, setConfigSet) {
+      if (hookList.length === 0)
+        return set;
+      return set === defaultSet || set === setConfigSet ? cloneSet(set) : set;
+    };
+    const _handleHookDetachedNode = function _handleHookDetachedNode2(currentNode, root) {
+      if (currentNode === root || getParentNode(currentNode) !== null)
+        return false;
+      if (IN_PLACE)
+        _neutralizeSubtree(currentNode);
+      _unmarkVisited(currentNode);
+      return true;
+    };
+    const _sanitizeElements = function _sanitizeElements2(currentNode, root) {
+      _markVisited(currentNode);
       _executeHooks(hooks.beforeSanitizeElements, currentNode, null);
+      if (_handleHookDetachedNode(currentNode, root))
+        return true;
       if (_isClobbered(currentNode)) {
         _forceRemove(currentNode);
         return true;
       }
-      const tagName = transformCaseFunc(currentNode.nodeName);
+      const tagName = transformCaseFunc(_readNodeName(currentNode));
+      const nodeType = _readNodeType(currentNode);
+      ALLOWED_TAGS = _forkSharedAllowlist(hooks.uponSanitizeElement, ALLOWED_TAGS, DEFAULT_ALLOWED_TAGS, SET_CONFIG_ALLOWED_TAGS);
       _executeHooks(hooks.uponSanitizeElement, currentNode, {
         tagName,
         allowedTags: ALLOWED_TAGS
       });
-      if (SAFE_FOR_XML && currentNode.hasChildNodes() && !_isNode(currentNode.firstElementChild) && regExpTest(/<[/\w!]/g, currentNode.innerHTML) && regExpTest(/<[/\w!]/g, currentNode.textContent)) {
+      if (_handleHookDetachedNode(currentNode, root))
+        return true;
+      if (_isUnsafeNode(currentNode, tagName, nodeType, root)) {
         _forceRemove(currentNode);
         return true;
       }
-      if (currentNode.nodeType === NODE_TYPE.progressingInstruction) {
+      if ((FORBID_TAGS[tagName] || !(EXTRA_ELEMENT_HANDLING.tagCheck instanceof Function && EXTRA_ELEMENT_HANDLING.tagCheck(tagName)) && !ALLOWED_TAGS[tagName]) && _sanitizeDisallowedNode(currentNode, tagName, root))
+        return true;
+      if (nodeType === NODE_TYPE.element && !_checkValidNamespace(currentNode)) {
         _forceRemove(currentNode);
         return true;
       }
-      if (SAFE_FOR_XML && currentNode.nodeType === NODE_TYPE.comment && regExpTest(/<[/\w]/g, currentNode.data)) {
+      if ((tagName === "noscript" || tagName === "noembed" || tagName === "noframes") && regExpTest(FALLBACK_TAG_CLOSE, currentNode.innerHTML)) {
         _forceRemove(currentNode);
         return true;
       }
-      if (!(EXTRA_ELEMENT_HANDLING.tagCheck instanceof Function && EXTRA_ELEMENT_HANDLING.tagCheck(tagName)) && (!ALLOWED_TAGS[tagName] || FORBID_TAGS[tagName])) {
-        if (!FORBID_TAGS[tagName] && _isBasicCustomElement(tagName)) {
-          if (CUSTOM_ELEMENT_HANDLING.tagNameCheck instanceof RegExp && regExpTest(CUSTOM_ELEMENT_HANDLING.tagNameCheck, tagName)) {
-            return false;
-          }
-          if (CUSTOM_ELEMENT_HANDLING.tagNameCheck instanceof Function && CUSTOM_ELEMENT_HANDLING.tagNameCheck(tagName)) {
-            return false;
-          }
-        }
-        if (KEEP_CONTENT && !FORBID_CONTENTS[tagName]) {
-          const parentNode = getParentNode(currentNode) || currentNode.parentNode;
-          const childNodes = getChildNodes(currentNode) || currentNode.childNodes;
-          if (childNodes && parentNode) {
-            const childCount = childNodes.length;
-            for (let i = childCount - 1; i >= 0; --i) {
-              const childClone = cloneNode(childNodes[i], true);
-              childClone.__removalCount = (currentNode.__removalCount || 0) + 1;
-              parentNode.insertBefore(childClone, getNextSibling(currentNode));
-            }
-          }
-        }
-        _forceRemove(currentNode);
-        return true;
-      }
-      if (currentNode instanceof Element && !_checkValidNamespace(currentNode)) {
-        _forceRemove(currentNode);
-        return true;
-      }
-      if ((tagName === "noscript" || tagName === "noembed" || tagName === "noframes") && regExpTest(/<\/no(script|embed|frames)/i, currentNode.innerHTML)) {
-        _forceRemove(currentNode);
-        return true;
-      }
-      if (SAFE_FOR_TEMPLATES && currentNode.nodeType === NODE_TYPE.text) {
-        content = currentNode.textContent;
-        arrayForEach([MUSTACHE_EXPR2, ERB_EXPR2, TMPLIT_EXPR2], (expr) => {
-          content = stringReplace(content, expr, " ");
-        });
-        if (currentNode.textContent !== content) {
-          arrayPush(DOMPurify.removed, {
-            element: currentNode.cloneNode()
-          });
+      if (SAFE_FOR_TEMPLATES && nodeType === NODE_TYPE.text) {
+        const text2 = currentNode.textContent;
+        const content = _stripTemplateExpressions(text2);
+        if (text2 !== content) {
+          arrayPush(DOMPurify.removed, { element: currentNode.cloneNode() });
           currentNode.textContent = content;
         }
       }
       _executeHooks(hooks.afterSanitizeElements, currentNode, null);
-      return false;
+      return _handleHookDetachedNode(currentNode, root);
     };
     const _isValidAttribute = function _isValidAttribute2(lcTag, lcName, value) {
-      if (SANITIZE_DOM && (lcName === "id" || lcName === "name") && (value in document2 || value in formElement)) {
+      if (FORBID_ATTR[lcName])
         return false;
-      }
-      if (ALLOW_DATA_ATTR && !FORBID_ATTR[lcName] && regExpTest(DATA_ATTR2, lcName))
-        ;
-      else if (ALLOW_ARIA_ATTR && regExpTest(ARIA_ATTR2, lcName))
-        ;
-      else if (EXTRA_ELEMENT_HANDLING.attributeCheck instanceof Function && EXTRA_ELEMENT_HANDLING.attributeCheck(lcName, lcTag))
-        ;
-      else if (!ALLOWED_ATTR[lcName] || FORBID_ATTR[lcName]) {
-        if (
-          // First condition does a very basic check if a) it's basically a valid custom element tagname AND
-          // b) if the tagName passes whatever the user has configured for CUSTOM_ELEMENT_HANDLING.tagNameCheck
-          // and c) if the attribute name passes whatever the user has configured for CUSTOM_ELEMENT_HANDLING.attributeNameCheck
-          _isBasicCustomElement(lcTag) && (CUSTOM_ELEMENT_HANDLING.tagNameCheck instanceof RegExp && regExpTest(CUSTOM_ELEMENT_HANDLING.tagNameCheck, lcTag) || CUSTOM_ELEMENT_HANDLING.tagNameCheck instanceof Function && CUSTOM_ELEMENT_HANDLING.tagNameCheck(lcTag)) && (CUSTOM_ELEMENT_HANDLING.attributeNameCheck instanceof RegExp && regExpTest(CUSTOM_ELEMENT_HANDLING.attributeNameCheck, lcName) || CUSTOM_ELEMENT_HANDLING.attributeNameCheck instanceof Function && CUSTOM_ELEMENT_HANDLING.attributeNameCheck(lcName, lcTag)) || // Alternative, second condition checks if it's an `is`-attribute, AND
-          // the value passes whatever the user has configured for CUSTOM_ELEMENT_HANDLING.tagNameCheck
-          lcName === "is" && CUSTOM_ELEMENT_HANDLING.allowCustomizedBuiltInElements && (CUSTOM_ELEMENT_HANDLING.tagNameCheck instanceof RegExp && regExpTest(CUSTOM_ELEMENT_HANDLING.tagNameCheck, value) || CUSTOM_ELEMENT_HANDLING.tagNameCheck instanceof Function && CUSTOM_ELEMENT_HANDLING.tagNameCheck(value))
-        )
-          ;
-        else {
+      if (_isPatchLinkageAttribute(lcName, lcTag))
+        return false;
+      if (SANITIZE_DOM && (lcName === "id" || lcName === "name") && (value in document2 || value in formElement))
+        return false;
+      const nameIsPermitted = ALLOWED_ATTR[lcName] || EXTRA_ELEMENT_HANDLING.attributeCheck instanceof Function && EXTRA_ELEMENT_HANDLING.attributeCheck(lcName, lcTag);
+      if (ALLOW_DATA_ATTR && regExpTest(DATA_ATTR$1, lcName))
+        return true;
+      if (ALLOW_ARIA_ATTR && regExpTest(ARIA_ATTR$1, lcName))
+        return true;
+      if (!nameIsPermitted)
+        return _isBasicCustomElement(lcTag) && _matchesNameCheck(CUSTOM_ELEMENT_HANDLING.tagNameCheck, lcTag) && _matchesNameCheck(CUSTOM_ELEMENT_HANDLING.attributeNameCheck, lcName, lcTag) || lcName === "is" && CUSTOM_ELEMENT_HANDLING.allowCustomizedBuiltInElements && _matchesNameCheck(CUSTOM_ELEMENT_HANDLING.tagNameCheck, value);
+      if (URI_SAFE_ATTRIBUTES[lcName])
+        return true;
+      const compactValue = stringReplace(value, ATTR_WHITESPACE$1, "");
+      if (regExpTest(IS_ALLOWED_URI$1, compactValue))
+        return true;
+      if ((lcName === "src" || lcName === "xlink:href" || lcName === "href") && lcTag !== "script" && stringIndexOf(value, "data:") === 0 && DATA_URI_TAGS[lcTag])
+        return true;
+      if (ALLOW_UNKNOWN_PROTOCOLS && !regExpTest(IS_SCRIPT_OR_DATA$1, compactValue))
+        return true;
+      return !value;
+    };
+    const RESERVED_CUSTOM_ELEMENT_NAMES = addToSet({}, [
+      "annotation-xml",
+      "color-profile",
+      "font-face",
+      "font-face-format",
+      "font-face-name",
+      "font-face-src",
+      "font-face-uri",
+      "missing-glyph"
+    ]);
+    const _isBasicCustomElement = function _isBasicCustomElement2(tagName) {
+      return !RESERVED_CUSTOM_ELEMENT_NAMES[stringToLowerCase(tagName)] && regExpTest(CUSTOM_ELEMENT$1, tagName);
+    };
+    const _applyTrustedTypesToAttribute = function _applyTrustedTypesToAttribute2(lcTag, lcName, namespaceURI, value) {
+      if (trustedTypesPolicy && typeof trustedTypes === "object" && typeof trustedTypes.getAttributeType === "function" && !namespaceURI)
+        switch (trustedTypes.getAttributeType(lcTag, lcName)) {
+          case "TrustedHTML":
+            return _createTrustedHTML(value);
+          case "TrustedScriptURL":
+            return _createTrustedScriptURL(value);
+        }
+      return value;
+    };
+    const _setAttributeValue = function _setAttributeValue2(currentNode, name, namespaceURI, value) {
+      try {
+        if (namespaceURI)
+          currentNode.setAttributeNS(namespaceURI, name, value);
+        else
+          currentNode.setAttribute(name, value);
+        if (_isClobbered(currentNode)) {
+          _forceRemove(currentNode);
           return false;
         }
-      } else if (URI_SAFE_ATTRIBUTES[lcName])
-        ;
-      else if (regExpTest(IS_ALLOWED_URI$1, stringReplace(value, ATTR_WHITESPACE2, "")))
-        ;
-      else if ((lcName === "src" || lcName === "xlink:href" || lcName === "href") && lcTag !== "script" && stringIndexOf(value, "data:") === 0 && DATA_URI_TAGS[lcTag])
-        ;
-      else if (ALLOW_UNKNOWN_PROTOCOLS && !regExpTest(IS_SCRIPT_OR_DATA2, stringReplace(value, ATTR_WHITESPACE2, "")))
-        ;
-      else if (value) {
+        return true;
+      } catch (_2) {
+        _removeAttribute(name, currentNode);
         return false;
-      } else
-        ;
-      return true;
-    };
-    const _isBasicCustomElement = function _isBasicCustomElement2(tagName) {
-      return tagName !== "annotation-xml" && stringMatch(tagName, CUSTOM_ELEMENT2);
-    };
-    const _sanitizeAttributes = function _sanitizeAttributes2(currentNode) {
-      _executeHooks(hooks.beforeSanitizeAttributes, currentNode, null);
-      const {
-        attributes
-      } = currentNode;
-      if (!attributes || _isClobbered(currentNode)) {
-        return;
       }
+    };
+    const _isUnsafeAttributeValue = function _isUnsafeAttributeValue2(name, value) {
+      if (SAFE_FOR_XML && regExpTest(ATTR_VALUE_BREAKOUT, value))
+        return true;
+      return stringToLowerCase(name) === "attributename" && stringIndexOf(value, "href") !== -1;
+    };
+    const _sanitizeAttributes = function _sanitizeAttributes2(currentNode, root) {
+      _executeHooks(hooks.beforeSanitizeAttributes, currentNode, null);
+      if (_handleHookDetachedNode(currentNode, root))
+        return;
+      const attributes = _readAttributes(currentNode);
+      if (!attributes || _isClobbered(currentNode))
+        return;
+      ALLOWED_ATTR = _forkSharedAllowlist(hooks.uponSanitizeAttribute, ALLOWED_ATTR, DEFAULT_ALLOWED_ATTR, SET_CONFIG_ALLOWED_ATTR);
       const hookEvent = {
         attrName: "",
         attrValue: "",
@@ -9752,224 +13530,295 @@ Please report this to https://github.com/markedjs/marked.`, e) {
         forceKeepAttr: void 0
       };
       let l = attributes.length;
+      const lcTag = transformCaseFunc(_readNodeName(currentNode));
       while (l--) {
         const attr = attributes[l];
-        const {
-          name,
-          namespaceURI,
-          value: attrValue
-        } = attr;
+        if (!attr)
+          continue;
+        const name = attr.name, namespaceURI = attr.namespaceURI, attrValue = attr.value;
         const lcName = transformCaseFunc(name);
         const initValue = attrValue;
         let value = name === "value" ? initValue : stringTrim(initValue);
+        let recreatedNamedProp = false;
         hookEvent.attrName = lcName;
         hookEvent.attrValue = value;
         hookEvent.keepAttr = true;
         hookEvent.forceKeepAttr = void 0;
         _executeHooks(hooks.uponSanitizeAttribute, currentNode, hookEvent);
         value = hookEvent.attrValue;
-        if (SANITIZE_NAMED_PROPS && (lcName === "id" || lcName === "name")) {
-          _removeAttribute(name, currentNode);
+        if (SANITIZE_NAMED_PROPS && (lcName === "id" || lcName === "name") && stringIndexOf(value, SANITIZE_NAMED_PROPS_PREFIX) !== 0) {
+          _removeAttribute(name, currentNode, attr);
           value = SANITIZE_NAMED_PROPS_PREFIX + value;
+          recreatedNamedProp = true;
         }
-        if (SAFE_FOR_XML && regExpTest(/((--!?|])>)|<\/(style|title|textarea)/i, value)) {
-          _removeAttribute(name, currentNode);
+        if (_isUnsafeAttributeValue(name, value)) {
+          _removeAttribute(name, currentNode, attr);
           continue;
         }
-        if (lcName === "attributename" && stringMatch(value, "href")) {
-          _removeAttribute(name, currentNode);
+        if (hookEvent.forceKeepAttr)
           continue;
-        }
-        if (hookEvent.forceKeepAttr) {
-          continue;
-        }
         if (!hookEvent.keepAttr) {
-          _removeAttribute(name, currentNode);
+          _removeAttribute(name, currentNode, attr);
           continue;
         }
-        if (!ALLOW_SELF_CLOSE_IN_ATTR && regExpTest(/\/>/i, value)) {
-          _removeAttribute(name, currentNode);
+        if (!ALLOW_SELF_CLOSE_IN_ATTR && regExpTest(SELF_CLOSING_TAG, value)) {
+          _removeAttribute(name, currentNode, attr);
           continue;
         }
-        if (SAFE_FOR_TEMPLATES) {
-          arrayForEach([MUSTACHE_EXPR2, ERB_EXPR2, TMPLIT_EXPR2], (expr) => {
-            value = stringReplace(value, expr, " ");
-          });
-        }
-        const lcTag = transformCaseFunc(currentNode.nodeName);
+        if (SAFE_FOR_TEMPLATES)
+          value = _stripTemplateExpressions(value);
         if (!_isValidAttribute(lcTag, lcName, value)) {
-          _removeAttribute(name, currentNode);
+          _removeAttribute(name, currentNode, attr);
           continue;
         }
-        if (trustedTypesPolicy && typeof trustedTypes === "object" && typeof trustedTypes.getAttributeType === "function") {
-          if (namespaceURI)
-            ;
-          else {
-            switch (trustedTypes.getAttributeType(lcTag, lcName)) {
-              case "TrustedHTML": {
-                value = trustedTypesPolicy.createHTML(value);
-                break;
-              }
-              case "TrustedScriptURL": {
-                value = trustedTypesPolicy.createScriptURL(value);
-                break;
-              }
-            }
-          }
-        }
+        value = _applyTrustedTypesToAttribute(lcTag, lcName, namespaceURI, value);
         if (value !== initValue) {
-          try {
-            if (namespaceURI) {
-              currentNode.setAttributeNS(namespaceURI, name, value);
-            } else {
-              currentNode.setAttribute(name, value);
-            }
-            if (_isClobbered(currentNode)) {
-              _forceRemove(currentNode);
-            } else {
-              arrayPop(DOMPurify.removed);
-            }
-          } catch (_2) {
-            _removeAttribute(name, currentNode);
-          }
+          if (_setAttributeValue(currentNode, name, namespaceURI, value) && recreatedNamedProp)
+            arrayPop(DOMPurify.removed);
         }
       }
       _executeHooks(hooks.afterSanitizeAttributes, currentNode, null);
+      _handleHookDetachedNode(currentNode, root);
     };
-    const _sanitizeShadowDOM = function _sanitizeShadowDOM2(fragment) {
+    const _sanitizeNode = function _sanitizeNode2(node, root) {
+      _sanitizeElements(node, root);
+      _sanitizeAttributes(node, root);
+      if (_isDocumentFragment(node.content))
+        _sanitizeShadowDOM2(node.content);
+    };
+    const _sanitizeShadowDOM2 = function _sanitizeShadowDOM(fragment) {
       let shadowNode = null;
       const shadowIterator = _createNodeIterator(fragment);
       _executeHooks(hooks.beforeSanitizeShadowDOM, fragment, null);
       while (shadowNode = shadowIterator.nextNode()) {
         _executeHooks(hooks.uponSanitizeShadowNode, shadowNode, null);
-        _sanitizeElements(shadowNode);
-        _sanitizeAttributes(shadowNode);
-        if (shadowNode.content instanceof DocumentFragment) {
-          _sanitizeShadowDOM2(shadowNode.content);
+        _sanitizeNode(shadowNode, fragment);
+        if (_readNodeType(shadowNode) === NODE_TYPE.element) {
+          const innerSr = getShadowRoot(shadowNode);
+          if (_isDocumentFragment(innerSr)) {
+            _sanitizeAttachedShadowRoots(innerSr);
+            _sanitizeShadowDOM2(innerSr);
+          }
         }
       }
+      if (SAFE_FOR_TEMPLATES)
+        _scrubOwnCharacterData(fragment);
       _executeHooks(hooks.afterSanitizeShadowDOM, fragment, null);
     };
-    DOMPurify.sanitize = function(dirty) {
+    const _sanitizeAttachedShadowRoots = function _sanitizeAttachedShadowRoots2(root) {
+      const stack = [{
+        node: root,
+        shadow: null
+      }];
+      while (stack.length > 0) {
+        const item = stack.pop();
+        if (item.shadow) {
+          _sanitizeShadowDOM2(item.shadow);
+          continue;
+        }
+        const node = item.node;
+        const isElement = _readNodeType(node) === NODE_TYPE.element;
+        const childNodes = getChildNodes(node);
+        if (childNodes)
+          for (let i = childNodes.length - 1; i >= 0; --i)
+            stack.push({
+              node: childNodes[i],
+              shadow: null
+            });
+        if (isElement) {
+          const rootName = getNodeName ? getNodeName(node) : null;
+          if (typeof rootName === "string" && transformCaseFunc(rootName) === "template") {
+            const content = node.content;
+            if (_isDocumentFragment(content))
+              stack.push({
+                node: content,
+                shadow: null
+              });
+          }
+        }
+        if (isElement) {
+          const sr = getShadowRoot(node);
+          if (_isDocumentFragment(sr))
+            stack.push({
+              node: null,
+              shadow: sr
+            }, {
+              node: sr,
+              shadow: null
+            });
+        }
+      }
+    };
+    const _sanitize = function _sanitize2(dirty) {
       let cfg = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : {};
       let body = null;
       let importedNode = null;
       let currentNode = null;
       let returnNode = null;
       IS_EMPTY_INPUT = !dirty;
-      if (IS_EMPTY_INPUT) {
+      if (IS_EMPTY_INPUT)
         dirty = "<!-->";
-      }
       if (typeof dirty !== "string" && !_isNode(dirty)) {
-        if (typeof dirty.toString === "function") {
-          dirty = dirty.toString();
-          if (typeof dirty !== "string") {
-            throw typeErrorCreate("dirty is not a string, aborting");
-          }
-        } else {
-          throw typeErrorCreate("toString is not a function");
-        }
+        dirty = stringifyValue(dirty);
+        if (typeof dirty !== "string")
+          throw typeErrorCreate("dirty is not a string, aborting");
       }
-      if (!DOMPurify.isSupported) {
+      if (!DOMPurify.isSupported)
         return dirty;
-      }
-      if (!SET_CONFIG) {
+      if (SET_CONFIG) {
+        ALLOWED_TAGS = SET_CONFIG_ALLOWED_TAGS;
+        ALLOWED_ATTR = SET_CONFIG_ALLOWED_ATTR;
+      } else
         _parseConfig(cfg);
-      }
+      ACTIVE_CONFIG = CONFIG;
       DOMPurify.removed = [];
-      if (typeof dirty === "string") {
-        IN_PLACE = false;
-      }
-      if (IN_PLACE) {
-        if (dirty.nodeName) {
-          const tagName = transformCaseFunc(dirty.nodeName);
+      const inPlace = IN_PLACE && typeof dirty !== "string" && _isNode(dirty);
+      let inPlaceNodes = [];
+      const outerVisited = IN_PLACE_VISITED;
+      const outerReturns = IN_PLACE_RETURNS;
+      if (inPlace) {
+        _neutralizePatchLinkage(dirty);
+        inPlaceNodes = _collectLiveNodes(dirty);
+        const nn = _readNodeName(dirty);
+        if (typeof nn === "string") {
+          const tagName = transformCaseFunc(nn);
           if (!ALLOWED_TAGS[tagName] || FORBID_TAGS[tagName]) {
+            _failClosed(dirty, inPlaceNodes);
             throw typeErrorCreate("root node is forbidden and cannot be sanitized in-place");
           }
         }
-      } else if (dirty instanceof Node2) {
+        if (_isClobbered(dirty)) {
+          _failClosed(dirty, inPlaceNodes);
+          throw typeErrorCreate("root node is clobbered and cannot be sanitized in-place");
+        }
+        IN_PLACE_VISITED = setCreate();
+        IN_PLACE_RETURNS = mapCreate();
+      } else if (_isNode(dirty)) {
         body = _initDocument("<!---->");
-        importedNode = body.ownerDocument.importNode(dirty, true);
-        if (importedNode.nodeType === NODE_TYPE.element && importedNode.nodeName === "BODY") {
+        const scratchDocument = body.ownerDocument;
+        importedNode = scratchDocument.importNode(dirty, true);
+        const isHtmlElement = importedNode.nodeType === NODE_TYPE.element && _readNamespaceURI(importedNode) === HTML_NAMESPACE;
+        if (isHtmlElement && scratchDocument.body && importedNode.nodeName === "BODY") {
+          scratchDocument.documentElement.replaceChild(importedNode, scratchDocument.body);
           body = importedNode;
-        } else if (importedNode.nodeName === "HTML") {
+        } else if (isHtmlElement && importedNode.nodeName === "HTML") {
+          scratchDocument.replaceChild(importedNode, scratchDocument.documentElement);
           body = importedNode;
-        } else {
+        } else
           body.appendChild(importedNode);
-        }
+        _sanitizeAttachedShadowRoots(body);
       } else {
-        if (!RETURN_DOM && !SAFE_FOR_TEMPLATES && !WHOLE_DOCUMENT && // eslint-disable-next-line unicorn/prefer-includes
-        dirty.indexOf("<") === -1) {
-          return trustedTypesPolicy && RETURN_TRUSTED_TYPE ? trustedTypesPolicy.createHTML(dirty) : dirty;
-        }
+        if (!RETURN_DOM && !SAFE_FOR_TEMPLATES && !WHOLE_DOCUMENT && dirty.indexOf("<") === -1)
+          return _signOutput(dirty);
         body = _initDocument(dirty);
-        if (!body) {
+        if (!body)
           return RETURN_DOM ? null : RETURN_TRUSTED_TYPE ? emptyHTML : "";
-        }
       }
-      if (body && FORCE_BODY) {
+      if (body && FORCE_BODY)
         _forceRemove(body.firstChild);
-      }
-      const nodeIterator = _createNodeIterator(IN_PLACE ? dirty : body);
-      while (currentNode = nodeIterator.nextNode()) {
-        _sanitizeElements(currentNode);
-        _sanitizeAttributes(currentNode);
-        if (currentNode.content instanceof DocumentFragment) {
-          _sanitizeShadowDOM(currentNode.content);
+      const walkRoot = inPlace ? dirty : body;
+      let mirrorObserver = null;
+      try {
+        if (inPlace) {
+          mirrorObserver = _observeMirrorTargets(inPlaceNodes);
+          _sanitizeAttachedShadowRoots(dirty);
         }
+        const nodeIterator = _createNodeIterator(walkRoot);
+        while (currentNode = nodeIterator.nextNode())
+          _sanitizeNode(currentNode, walkRoot);
+        if (inPlace)
+          _sanitizeUnvisitedNodes(dirty, inPlaceNodes);
+      } catch (error) {
+        if (inPlace)
+          _failClosed(dirty, inPlaceNodes);
+        throw error;
+      } finally {
+        if (mirrorObserver)
+          _neutralizeMirrorCopies(mirrorObserver);
+        IN_PLACE_VISITED = outerVisited;
+        IN_PLACE_RETURNS = outerReturns;
       }
-      if (IN_PLACE) {
+      if (inPlace) {
+        if (_neutralizeDiscarded(dirty, inPlaceNodes))
+          throw typeErrorCreate("a node selected for removal could not be safely returned; refusing to sanitize in place");
+        if (SAFE_FOR_TEMPLATES)
+          _scrubTemplateExpressions2(dirty);
         return dirty;
       }
       if (RETURN_DOM) {
+        if (SAFE_FOR_TEMPLATES)
+          _scrubTemplateExpressions2(body);
         if (RETURN_DOM_FRAGMENT) {
           returnNode = createDocumentFragment.call(body.ownerDocument);
-          while (body.firstChild) {
+          while (body.firstChild)
             returnNode.appendChild(body.firstChild);
-          }
-        } else {
+        } else
           returnNode = body;
-        }
-        if (ALLOWED_ATTR.shadowroot || ALLOWED_ATTR.shadowrootmode) {
+        if (ALLOWED_ATTR.shadowroot || ALLOWED_ATTR.shadowrootmode)
           returnNode = importNode.call(originalDocument, returnNode, true);
-        }
         return returnNode;
       }
+      if (SAFE_FOR_TEMPLATES)
+        _scrubOwnCharacterData(body);
       let serializedHTML = WHOLE_DOCUMENT ? body.outerHTML : body.innerHTML;
-      if (WHOLE_DOCUMENT && ALLOWED_TAGS["!doctype"] && body.ownerDocument && body.ownerDocument.doctype && body.ownerDocument.doctype.name && regExpTest(DOCTYPE_NAME, body.ownerDocument.doctype.name)) {
+      if (WHOLE_DOCUMENT && ALLOWED_TAGS["!doctype"] && body.ownerDocument && body.ownerDocument.doctype && body.ownerDocument.doctype.name && regExpTest(DOCTYPE_NAME, body.ownerDocument.doctype.name))
         serializedHTML = "<!DOCTYPE " + body.ownerDocument.doctype.name + ">\n" + serializedHTML;
+      return _signOutput(serializedHTML);
+    };
+    DOMPurify.sanitize = function(dirty) {
+      let cfg = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : {};
+      const outerConfig = ACTIVE_CONFIG;
+      const outerTags = ALLOWED_TAGS;
+      const outerAttr = ALLOWED_ATTR;
+      const outerRemoved = DOMPurify.removed;
+      ACTIVE_CONFIG = null;
+      try {
+        return _sanitize(dirty, cfg);
+      } finally {
+        ACTIVE_CONFIG = outerConfig;
+        if (outerConfig) {
+          if (!SET_CONFIG)
+            _parseConfig(outerConfig);
+          ALLOWED_TAGS = outerTags;
+          ALLOWED_ATTR = outerAttr;
+          DOMPurify.removed = outerRemoved;
+        }
       }
-      if (SAFE_FOR_TEMPLATES) {
-        arrayForEach([MUSTACHE_EXPR2, ERB_EXPR2, TMPLIT_EXPR2], (expr) => {
-          serializedHTML = stringReplace(serializedHTML, expr, " ");
-        });
-      }
-      return trustedTypesPolicy && RETURN_TRUSTED_TYPE ? trustedTypesPolicy.createHTML(serializedHTML) : serializedHTML;
     };
     DOMPurify.setConfig = function() {
       let cfg = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : {};
       _parseConfig(cfg);
       SET_CONFIG = true;
+      SET_CONFIG_ALLOWED_TAGS = ALLOWED_TAGS;
+      SET_CONFIG_ALLOWED_ATTR = ALLOWED_ATTR;
     };
     DOMPurify.clearConfig = function() {
       CONFIG = null;
       SET_CONFIG = false;
+      SET_CONFIG_ALLOWED_TAGS = null;
+      SET_CONFIG_ALLOWED_ATTR = null;
+      trustedTypesPolicy = defaultTrustedTypesPolicy;
+      emptyHTML = "";
     };
     DOMPurify.isValidAttribute = function(tag, attr, value) {
-      if (!CONFIG) {
+      if (!CONFIG)
         _parseConfig({});
-      }
       const lcTag = transformCaseFunc(tag);
       const lcName = transformCaseFunc(attr);
+      if (typeof value === "string" && (_isUnsafeAttributeValue(attr, value) || !ALLOW_SELF_CLOSE_IN_ATTR && regExpTest(SELF_CLOSING_TAG, value)))
+        return false;
       return _isValidAttribute(lcTag, lcName, value);
     };
     DOMPurify.addHook = function(entryPoint, hookFunction) {
-      if (typeof hookFunction !== "function") {
+      if (typeof hookFunction !== "function")
         return;
-      }
+      if (!objectHasOwnProperty(hooks, entryPoint))
+        return;
       arrayPush(hooks[entryPoint], hookFunction);
     };
     DOMPurify.removeHook = function(entryPoint, hookFunction) {
+      if (!objectHasOwnProperty(hooks, entryPoint))
+        return;
       if (hookFunction !== void 0) {
         const index = arrayLastIndexOf(hooks[entryPoint], hookFunction);
         return index === -1 ? void 0 : arraySplice(hooks[entryPoint], index, 1)[0];
@@ -9977,6 +13826,8 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       return arrayPop(hooks[entryPoint]);
     };
     DOMPurify.removeHooks = function(entryPoint) {
+      if (!objectHasOwnProperty(hooks, entryPoint))
+        return;
       hooks[entryPoint] = [];
     };
     DOMPurify.removeAllHooks = function() {
@@ -9984,7 +13835,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
     };
     return DOMPurify;
   }
-  var purify = createDOMPurify();
+  var purify_default = createDOMPurify();
 
   // js/markdown-editor.js
   function initMarkdownEditor() {
@@ -9994,7 +13845,7 @@ Please report this to https://github.com/markedjs/marked.`, e) {
       return;
     function updatePreview() {
       const raw = g.parse(textarea.value || "");
-      preview.innerHTML = purify.sanitize(raw);
+      preview.innerHTML = purify_default.sanitize(raw);
     }
     function syncHeight() {
       preview.style.height = textarea.offsetHeight + "px";
@@ -10028,5 +13879,6 @@ Please report this to https://github.com/markedjs/marked.`, e) {
 /*! Bundled license information:
 
 dompurify/dist/purify.es.mjs:
-  (*! @license DOMPurify 3.3.1 | (c) Cure53 and other contributors | Released under the Apache license 2.0 and Mozilla Public License 2.0 | github.com/cure53/DOMPurify/blob/3.3.1/LICENSE *)
+  (*! @license DOMPurify 3.5.1 | (c) Cure53 and other contributors | Released under the Apache license 2.0 and Mozilla Public License 2.0 | github.com/cure53/DOMPurify/blob/3.5.1/LICENSE *)
+  (*! regenerator-runtime -- Copyright (c) 2014-present, Facebook, Inc. -- license (MIT): https://github.com/babel/babel/blob/main/packages/babel-helpers/LICENSE *)
 */

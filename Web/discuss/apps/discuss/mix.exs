@@ -46,7 +46,7 @@ defmodule Discuss.MixProject do
       {:swoosh, "~> 1.5"},
       {:finch, "~> 0.13"},
       {:jason, "~> 1.4"},
-      {:earmark, "~> 1.4"}
+      {:mdex, "~> 0.15"}
     ]
   end
 

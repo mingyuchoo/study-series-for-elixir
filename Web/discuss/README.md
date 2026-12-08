@@ -46,7 +46,7 @@ discuss_web → discuss_auth → discuss
 - 토픽 CRUD (생성, 조회, 수정, 삭제)
 - **마크다운 본문** 지원 (최대 50,000자)
 - **분할 창 라이브 프리뷰 에디터** (좌: 마크다운 편집, 우: 실시간 미리보기)
-- 서버 사이드 마크다운 렌더링 (Earmark) — 상세 페이지, API 응답
+- 서버 사이드 마크다운 렌더링 (MDEx) — 상세 페이지, API 응답
 - 클라이언트 사이드 마크다운 렌더링 (marked + DOMPurify) — 편집기 실시간 프리뷰
 - 제목 및 본문 검색, 페이지네이션
 - 소프트 삭제 (삭제된 토픽은 목록에서 제외)
@@ -78,7 +78,7 @@ discuss_web → discuss_auth → discuss
 | phoenix ~> 1.7.21 | 웹 프레임워크 (Bandit 어댑터) |
 | ecto_sql ~> 3.12, postgrex | PostgreSQL 연동 |
 | pbkdf2_elixir ~> 2.0 | 비밀번호 해싱 |
-| earmark ~> 1.4 | 서버 사이드 마크다운 → HTML 변환 |
+| mdex ~> 0.15 | 서버 사이드 마크다운 → HTML 변환 |
 | tailwind, esbuild | 프론트엔드 빌드 |
 | @tailwindcss/typography | 마크다운 콘텐츠 타이포그래피 스타일 |
 | marked, dompurify | 클라이언트 사이드 마크다운 프리뷰 + XSS 방어 |
