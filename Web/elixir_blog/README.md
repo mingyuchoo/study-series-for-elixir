@@ -27,7 +27,7 @@ Phoenix LiveView로 구축된 Elixir 기술 블로그 플랫폼으로, Elixir와
 - **Phoenix 1.8.17** LiveView 1.1.34 포함
 - **SQLite 데이터베이스** Ecto ORM 사용
 - **Tailwind CSS v4** 스타일링용
-- **Earmark** 마크다운 파싱용
+- **MDEx** 마크다운 파싱용
 - **Elixir/영어** 이중 언어 지원
 - **ETS 캐시** 마크다운 파싱 성능 최적화
 - **SEO 최적화** Open Graph 및 Twitter Card 메타 태그 포함

@@ -79,18 +79,21 @@ defmodule ElixirBlog.Blog.MarkdownParserTest do
       markdown = """
       <script>alert('XSS')</script>
 
+      <img src="x" onerror="alert('XSS')">
+
       [Click me](javascript:alert('XSS'))
       """
 
       {:ok, html} = MarkdownParser.parse(markdown)
-      # HtmlSanitizeEx should strip script tags
+      # MDEx safe rendering and HtmlSanitizeEx should strip script tags and event handlers
       refute html =~ "<script>"
-      # javascript: URLs should be blocked by pure_links option
+      refute html =~ "onerror="
+      # javascript: URLs should be blocked by MDEx safe rendering and HtmlSanitizeEx
       refute html =~ ~s(href="javascript:)
     end
 
     test "handles very long markdown without crashing" do
-      # Earmark is generally tolerant, but we ensure parse doesn't crash
+      # MDEx is generally tolerant, but we ensure parse doesn't crash
       markdown = String.duplicate("[", 1000)
       result = MarkdownParser.parse(markdown)
       # Should return either ok or error tuple, not crash

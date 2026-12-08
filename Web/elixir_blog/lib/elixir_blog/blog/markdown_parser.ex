@@ -7,7 +7,7 @@ defmodule ElixirBlog.Blog.MarkdownParser do
   alias ElixirBlog.Blog.MarkdownCache
 
   @doc """
-  Converts Markdown text to HTML using Earmark.
+  Converts Markdown text to HTML using MDEx.
   Uses ETS cache to avoid re-parsing the same content.
   Sanitizes HTML output to prevent XSS attacks.
 
@@ -27,25 +27,35 @@ defmodule ElixirBlog.Blog.MarkdownParser do
         # Remove frontmatter before parsing
         content_without_frontmatter = remove_frontmatter(markdown_text)
 
-        # Earmark options with security and syntax highlighting
-        options = %Earmark.Options{
-          code_class_prefix: "language-",
-          smartypants: true,
-          breaks: false,
-          # Prevent javascript: and data: URLs
-          pure_links: true
-        }
+        # MDEx options with safe rendering (disallows raw HTML and unsafe URLs)
+        options = [
+          extension: [
+            strikethrough: true,
+            table: true,
+            autolink: true,
+            tasklist: true,
+            footnotes: true
+          ],
+          parse: [
+            smart: true
+          ],
+          render: [
+            unsafe: false,
+            hardbreaks: false
+          ],
+          syntax_highlight: nil
+        ]
 
-        case Earmark.as_html(content_without_frontmatter, options) do
-          {:ok, html, _} ->
+        case MDEx.to_html(content_without_frontmatter, options) do
+          {:ok, html} ->
             # Sanitize HTML to prevent XSS attacks
             # Allow common markdown elements but strip potentially dangerous content
             sanitized_html = HtmlSanitizeEx.markdown_html(html)
             MarkdownCache.put(markdown_text, sanitized_html)
             {:ok, sanitized_html}
 
-          {:error, _html, errors} ->
-            {:error, errors}
+          {:error, error} ->
+            {:error, error}
         end
     end
   end
