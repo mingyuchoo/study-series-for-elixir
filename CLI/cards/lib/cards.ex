@@ -19,10 +19,12 @@ defmodule Cards do
         case Integer.parse(size_str) do
           {size, _} ->
             hand = create_hand(size)
-            IO.inspect(hand)
+            IO.puts(inspect(hand))
+
           :error ->
             IO.puts("Invalid hand size: #{size_str}")
         end
+
       _ ->
         IO.puts("Usage: mix run -- <hand_size>")
     end

@@ -8,6 +8,7 @@ defmodule RepoMonitor.MixProject do
       elixir: "~> 1.20.5",
       otp_app: true,
       start_permanent: Mix.env() == :prod,
+      aliases: aliases(),
       deps: deps()
     ]
   end
@@ -22,7 +23,14 @@ defmodule RepoMonitor.MixProject do
   defp deps do
     [
       {:ex_doc, "~> 0.31", only: :dev, runtime: false},
+      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:file_system, "~> 1.0"}
+    ]
+  end
+
+  defp aliases do
+    [
+      lint: ["compile --warnings-as-errors", "credo"]
     ]
   end
 end

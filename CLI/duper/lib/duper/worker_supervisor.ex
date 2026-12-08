@@ -1,4 +1,5 @@
 defmodule Duper.WorkerSupervisor do
+  @moduledoc false
   use DynamicSupervisor
 
   @me WorkerSupervisor

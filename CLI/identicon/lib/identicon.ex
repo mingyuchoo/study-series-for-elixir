@@ -38,8 +38,8 @@ defmodule Identicon do
   end
 
   def mirror_row([a, b, c]), do: [a, b, c, b, a]
-def mirror_row([a, b]), do: [a, b, b, a, a]
-def mirror_row([a]), do: [a, a, a, a, a]
+  def mirror_row([a, b]), do: [a, b, b, a, a]
+  def mirror_row([a]), do: [a, a, a, a, a]
 
   def filter_odd_squares(%Identicon.Image{grid: grid} = image) do
     grid = Enum.filter(grid, fn {code, _index} -> rem(code, 2) == 0 end)
@@ -62,25 +62,25 @@ def mirror_row([a]), do: [a, a, a, a, a]
   end
 
   def draw_image(%{color: {r, g, b}, pixel_map: pixel_map}) do
-  alias Image, as: Img
+    alias Image, as: Img
 
-  # 250x250 흰색 배경 이미지 생성
-  {:ok, img} = Img.new(250, 250, color: :white)
+    # 250x250 흰색 배경 이미지 생성
+    {:ok, img} = Img.new(250, 250, color: :white)
 
-  # 각 사각형을 배경 위에 합성
-  img =
-    Enum.reduce(pixel_map, img, fn {{x1, y1}, {x2, y2}}, acc_img ->
-      width = x2 - x1
-      height = y2 - y1
-      {:ok, rect} = Img.Shape.rect(width, height, color: {r, g, b})
-      {:ok, composed} = Img.compose(acc_img, rect, at: {x1, y1})
-      composed
-    end)
+    # 각 사각형을 배경 위에 합성
+    img =
+      Enum.reduce(pixel_map, img, fn {{x1, y1}, {x2, y2}}, acc_img ->
+        width = x2 - x1
+        height = y2 - y1
+        {:ok, rect} = Img.new(width, height, color: [r, g, b])
+        {:ok, composed} = Img.compose(acc_img, rect, x: x1, y: y1)
+        composed
+      end)
 
-  # 바이너리 PNG로 변환
-  {:ok, binary} = Img.write(img, format: :png)
-  binary
-end
+    # 바이너리 PNG로 변환
+    {:ok, binary} = Img.write(img, :memory, suffix: ".png")
+    binary
+  end
 
   def save_image(image, input) do
     File.write("#{input}.png", image)

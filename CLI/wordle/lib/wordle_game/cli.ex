@@ -3,7 +3,7 @@ defmodule WordleGame.CLI do
   Wordle 게임 CLI 인터페이스
   """
 
-  alias WordleGame.{Game, Words}
+  alias WordleGame.Game
 
   @doc """
   게임을 시작합니다.
@@ -63,11 +63,13 @@ defmodule WordleGame.CLI do
         cond do
           Game.won?(new_game) ->
             attempts = length(new_game.guesses)
+
             IO.puts("""
 
             🎉 축하합니다! 정답입니다! 🎉
             #{attempts}번 만에 맞추셨습니다!
             """)
+
             play_again?()
 
           Game.game_over?(new_game) ->
@@ -76,6 +78,7 @@ defmodule WordleGame.CLI do
             😢 게임 오버!
             정답은 '#{new_game.target}' 였습니다.
             """)
+
             play_again?()
 
           true ->
@@ -90,7 +93,7 @@ defmodule WordleGame.CLI do
         IO.puts("⚠️  이미 시도한 단어입니다!")
         play(game)
 
-      {:error, :game_over, game} ->
+      {:error, :game_over, _game} ->
         IO.puts("게임이 이미 종료되었습니다.")
         play_again?()
     end
@@ -100,9 +103,11 @@ defmodule WordleGame.CLI do
 
   defp display_guesses(guesses) do
     IO.puts("\n┌─────────────┐")
+
     for {word, result} <- guesses do
       display_result(word, result)
     end
+
     IO.puts("└─────────────┘")
   end
 
@@ -110,18 +115,13 @@ defmodule WordleGame.CLI do
     chars = String.graphemes(String.upcase(word))
 
     emoji_line =
-      result
-      |> Enum.map(fn
+      Enum.map_join(result, "", fn
         :correct -> "🟩"
         :present -> "🟨"
         :absent -> "⬜"
       end)
-      |> Enum.join("")
 
-    letter_line =
-      chars
-      |> Enum.map(&" #{&1} ")
-      |> Enum.join("")
+    letter_line = Enum.map_join(chars, "", &" #{&1} ")
 
     IO.puts("│ #{emoji_line} │")
     IO.puts("│#{letter_line}│")
@@ -129,6 +129,7 @@ defmodule WordleGame.CLI do
 
   defp give_hint(game) do
     target_chars = String.graphemes(game.target)
+
     guessed_chars =
       game.guesses
       |> Enum.flat_map(fn {word, _} -> String.graphemes(word) end)
@@ -141,6 +142,7 @@ defmodule WordleGame.CLI do
     case unguessed do
       [] ->
         IO.puts("💡 힌트: 이미 모든 글자를 시도했습니다!")
+
       chars ->
         hint_char = Enum.random(chars)
         IO.puts("💡 힌트: 단어에 '#{String.upcase(hint_char)}' 글자가 포함되어 있습니다!")
@@ -157,9 +159,11 @@ defmodule WordleGame.CLI do
           "y" ->
             game = WordleGame.new_game()
             play(game)
+
           "yes" ->
             game = WordleGame.new_game()
             play(game)
+
           _ ->
             IO.puts("안녕히 가세요! 👋")
         end

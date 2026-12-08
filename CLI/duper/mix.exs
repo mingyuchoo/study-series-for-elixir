@@ -7,6 +7,7 @@ defmodule Duper.MixProject do
       version: "0.1.0",
       elixir: "~> 1.20.5",
       start_permanent: Mix.env() == :prod,
+      aliases: aliases(),
       deps: deps()
     ]
   end
@@ -21,7 +22,14 @@ defmodule Duper.MixProject do
   defp deps do
     [
       {:ex_doc, "~> 0.31", only: :dev, runtime: false},
+      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dir_walker, "~> 0.0.8"}
+    ]
+  end
+
+  defp aliases do
+    [
+      lint: ["compile --warnings-as-errors", "credo"]
     ]
   end
 end

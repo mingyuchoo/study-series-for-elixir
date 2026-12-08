@@ -1,7 +1,9 @@
 defmodule Sequence.Server do
+  @moduledoc false
   use GenServer
 
-  @vsn "1"  # OTP 27 호환성을 위해 버전 업데이트
+  # OTP 27 호환성을 위해 버전 업데이트
+  @vsn "1"
 
   @me __MODULE__
 

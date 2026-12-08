@@ -9,20 +9,21 @@ defmodule WebCrawler.CLI do
   명령줄 인자를 파싱하고 웹 크롤러를 실행합니다.
   """
   def main(args \\ []) do
-    {opts, urls, _} = OptionParser.parse(args,
-      switches: [
-        help: :boolean,
-        max_depth: :integer,
-        save_to: :string,
-        filter_domain: :string
-      ],
-      aliases: [
-        h: :help,
-        d: :max_depth,
-        s: :save_to,
-        f: :filter_domain
-      ]
-    )
+    {opts, urls, _} =
+      OptionParser.parse(args,
+        switches: [
+          help: :boolean,
+          max_depth: :integer,
+          save_to: :string,
+          filter_domain: :string
+        ],
+        aliases: [
+          h: :help,
+          d: :max_depth,
+          s: :save_to,
+          f: :filter_domain
+        ]
+      )
 
     case {opts, urls} do
       {[help: true], _} -> print_help()
@@ -39,17 +40,18 @@ defmodule WebCrawler.CLI do
       save_to_file: Keyword.get(opts, :save_to)
     ]
 
-    options = case Keyword.get(opts, :filter_domain) do
-      nil -> options
-      domain ->
-        filter_fn = fn url -> String.contains?(url, domain) end
-        Keyword.put(options, :filter, filter_fn)
-    end
+    options =
+      case Keyword.get(opts, :filter_domain) do
+        nil ->
+          options
 
-    case WebCrawler.start(url, options) do
-      {:ok, count} -> IO.puts("\n크롤링 완료: #{count}개의 URL을 찾았습니다.")
-      _ -> IO.puts("\n크롤링 중 오류가 발생했습니다.")
-    end
+        domain ->
+          filter_fn = fn url -> String.contains?(url, domain) end
+          Keyword.put(options, :filter, filter_fn)
+      end
+
+    {:ok, count} = WebCrawler.start(url, options)
+    IO.puts("\n크롤링 완료: #{count}개의 URL을 찾았습니다.")
   end
 
   defp print_help do

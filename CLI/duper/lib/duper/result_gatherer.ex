@@ -1,4 +1,5 @@
 defmodule Duper.ResultGatherer do
+  @moduledoc false
   use GenServer
 
   @me ResultGetherer
@@ -49,6 +50,6 @@ defmodule Duper.ResultGatherer do
     IO.puts("ResultStorage:\n")
 
     Duper.ResultStorage.find_duplicates()
-    |> Enum.each(&IO.inspect/1)
+    |> Enum.each(&IO.puts(inspect(&1)))
   end
 end

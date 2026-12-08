@@ -1,4 +1,5 @@
 defmodule Duper.Worker do
+  @moduledoc false
   use GenServer, restart: :transient
 
   def start_link(_) do
@@ -27,7 +28,7 @@ defmodule Duper.Worker do
   end
 
   defp hash_of_file_at(path) do
-    File.stream!(path, [], 1024 * 1024)
+    File.stream!(path, 1024 * 1024, [])
     |> Enum.reduce(
       :crypto.hash_init(:md5),
       fn block, hash ->

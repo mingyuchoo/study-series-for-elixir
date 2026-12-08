@@ -1,4 +1,5 @@
 defmodule Sequence.Stash do
+  @moduledoc false
   use GenServer
 
   @me __MODULE__

@@ -54,30 +54,37 @@ defmodule WebCrawler do
     if current_depth > max_depth do
       visited
     else
-      case fetch_url(url) do
-        {:ok, body} ->
-          links = extract_links(body, url)
+      crawl_page(url, max_depth, filter_fn, visited, current_depth)
+    end
+  end
 
-          filtered_links = links
-          |> Enum.filter(fn link -> filter_fn.(link) end)
-          |> Enum.filter(fn link -> !MapSet.member?(visited, link) end)
-
-          new_visited = Enum.reduce(filtered_links, visited, fn link, acc ->
-            MapSet.put(acc, link)
+  defp crawl_page(url, max_depth, filter_fn, visited, current_depth) do
+    case fetch_url(url) do
+      {:ok, body} ->
+        filtered_links =
+          body
+          |> extract_links(url)
+          |> Enum.filter(fn link ->
+            filter_fn.(link) and not MapSet.member?(visited, link)
           end)
 
-          if current_depth < max_depth do
-            Enum.reduce(filtered_links, new_visited, fn link, acc ->
-              crawl(link, max_depth, filter_fn, acc, current_depth + 1)
-            end)
-          else
-            new_visited
-          end
+        new_visited = Enum.reduce(filtered_links, visited, &MapSet.put(&2, &1))
+        crawl_children(filtered_links, max_depth, filter_fn, new_visited, current_depth)
 
-        {:error, _reason} ->
-          visited
-      end
+      {:error, _reason} ->
+        visited
     end
+  end
+
+  defp crawl_children(_links, max_depth, _filter_fn, visited, current_depth)
+       when current_depth >= max_depth do
+    visited
+  end
+
+  defp crawl_children(links, max_depth, filter_fn, visited, current_depth) do
+    Enum.reduce(links, visited, fn link, acc ->
+      crawl(link, max_depth, filter_fn, acc, current_depth + 1)
+    end)
   end
 
   @doc """
@@ -85,12 +92,14 @@ defmodule WebCrawler do
   """
   def fetch_url(url) do
     case HTTPoison.get(url, [], follow_redirect: true, max_redirects: 5) do
-      {:ok, %HTTPoison.Response{status_code: 200, body: body}} -> 
+      {:ok, %HTTPoison.Response{status_code: 200, body: body}} ->
         {:ok, body}
-      {:ok, %HTTPoison.Response{status_code: status_code}} -> 
+
+      {:ok, %HTTPoison.Response{status_code: status_code}} ->
         IO.puts("\n[오류] 페이지 가져오기 실패. 상태 코드: #{status_code}, URL: #{url}")
         {:error, "Status code: #{status_code}"}
-      {:error, %HTTPoison.Error{reason: reason}} -> 
+
+      {:error, %HTTPoison.Error{reason: reason}} ->
         IO.puts("\n[오류] 요청 오류 발생: #{reason}, URL: #{url}")
         {:error, reason}
     end
@@ -108,7 +117,7 @@ defmodule WebCrawler do
       |> List.flatten()
       |> Enum.filter(&is_binary/1)
       |> Enum.map(fn href -> normalize_url(href, base_url) end)
-      |> Enum.filter(&is_valid_url?/1)
+      |> Enum.filter(&valid_url?/1)
     rescue
       e ->
         IO.puts("\n[오류] HTML 파싱 오류: #{inspect(e)}, URL: #{base_url}")
@@ -120,23 +129,30 @@ defmodule WebCrawler do
   상대 URL을 절대 URL로 변환합니다.
   """
   def normalize_url(href, base_url) do
-    cond do
-      String.starts_with?(href, "http://") || String.starts_with?(href, "https://") ->
+    case URI.parse(href) do
+      %URI{scheme: scheme} when not is_nil(scheme) ->
         href
-      String.starts_with?(href, "/") ->
-        uri = URI.parse(base_url)
-        "#{uri.scheme}://#{uri.host}#{href}"
-      true ->
+
+      _ ->
         base_uri = URI.parse(base_url)
-        base_path = Path.dirname(base_uri.path || "/")
-        "#{base_uri.scheme}://#{base_uri.host}#{base_path}/#{href}"
+
+        if String.starts_with?(href, "/") do
+          "#{base_uri.scheme}://#{base_uri.host}#{href}"
+        else
+          base_path =
+            (base_uri.path || "/")
+            |> Path.dirname()
+            |> String.trim_trailing("/")
+
+          "#{base_uri.scheme}://#{base_uri.host}#{base_path}/#{href}"
+        end
     end
   end
 
   @doc """
   URL이 유효한지 확인합니다.
   """
-  def is_valid_url?(url) do
+  def valid_url?(url) do
     case URI.parse(url) do
       %URI{scheme: nil} -> false
       %URI{host: nil} -> false
@@ -149,9 +165,10 @@ defmodule WebCrawler do
   추출된 URL을 파일에 저장합니다.
   """
   def save_results(urls, filename) do
-    content = urls
-    |> MapSet.to_list()
-    |> Enum.join("\n")
+    content =
+      urls
+      |> MapSet.to_list()
+      |> Enum.join("\n")
 
     File.write(filename, content)
   end

@@ -1,4 +1,5 @@
 defmodule Duper.PathFinder do
+  @moduledoc false
   use GenServer
 
   @me PathFinder

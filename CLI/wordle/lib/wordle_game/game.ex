@@ -85,23 +85,29 @@ defmodule WordleGame.Game do
     {final_results, _} =
       guess_chars
       |> Enum.with_index()
-      |> Enum.reduce({results, remaining_target}, fn {char, i}, {results, remaining} ->
-        if Map.has_key?(results, i) do
-          {results, remaining}
-        else
-          case Enum.find_index(remaining, &(&1 == char)) do
-            nil ->
-              {Map.put(results, i, :absent), remaining}
-
-            idx ->
-              {Map.put(results, i, :present), List.replace_at(remaining, idx, nil)}
-          end
-        end
-      end)
+      |> Enum.reduce({results, remaining_target}, &evaluate_remaining_char/2)
 
     # 결과를 리스트로 변환
     0..4
     |> Enum.map(&Map.get(final_results, &1))
+  end
+
+  defp evaluate_remaining_char({char, index}, {results, remaining}) do
+    if Map.has_key?(results, index) do
+      {results, remaining}
+    else
+      mark_present_or_absent(char, index, results, remaining)
+    end
+  end
+
+  defp mark_present_or_absent(char, index, results, remaining) do
+    case Enum.find_index(remaining, &(&1 == char)) do
+      nil ->
+        {Map.put(results, index, :absent), remaining}
+
+      idx ->
+        {Map.put(results, index, :present), List.replace_at(remaining, idx, nil)}
+    end
   end
 
   @doc """

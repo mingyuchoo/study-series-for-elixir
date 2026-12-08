@@ -1,4 +1,5 @@
 defmodule Duper.ResultStorage do
+  @moduledoc false
   use GenServer
 
   @me __MODULE__
