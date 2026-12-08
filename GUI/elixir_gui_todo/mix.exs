@@ -44,11 +44,11 @@ defmodule ElixirGuiTodo.MixProject do
       # Includes the upstream Elixir 1.20 compiler deprecation fix, not yet released on Hex.
       {:phoenix_ecto,
        github: "phoenixframework/phoenix_ecto", ref: "a0c342b5a57581037974cc992a23f4f89a77b29f"},
-      {:ecto_sql, "~> 3.14.0"},
+      {:ecto_sql, "~> 3.15.0"},
       {:ecto_sqlite3, "~> 0.25.0"},
-      {:phoenix_html, "~> 4.3.0"},
+      {:phoenix_html, "~> 4.4.0"},
       {:phoenix_live_reload, "~> 1.7.0", only: :dev},
-      {:phoenix_live_view, "~> 1.2.12"},
+      {:phoenix_live_view, "~> 1.2.15"},
       {:lazy_html, "~> 0.1.13", only: :test},
       {:esbuild, "~> 0.10.0", runtime: Mix.env() == :dev},
       {:tailwind, "~> 0.5.1", runtime: Mix.env() == :dev},
@@ -66,7 +66,7 @@ defmodule ElixirGuiTodo.MixProject do
        github: "elixir-gettext/gettext", ref: "0006cec94a4af0f1a8785bb15e3ab401a83df885"},
       {:jason, "~> 1.4.5"},
       {:dns_cluster, "~> 0.3.1"},
-      {:bandit, "~> 1.12.5"}
+      {:bandit, "~> 1.15.0"}
     ]
   end
 
