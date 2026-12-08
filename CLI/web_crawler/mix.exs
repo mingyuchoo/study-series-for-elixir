@@ -32,7 +32,7 @@ defmodule WebCrawler.MixProject do
     [
       {:ex_doc, "~> 0.32", only: :dev, runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
-      {:httpoison, "~> 2.2.0"},
+      {:httpoison, "~> 3.0"},
       {:floki, "~> 0.36.2"}
     ]
   end
