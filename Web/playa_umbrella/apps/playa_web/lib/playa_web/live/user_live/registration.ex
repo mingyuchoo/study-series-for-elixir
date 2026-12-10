@@ -59,8 +59,6 @@ defmodule PlayaWeb.UserLive.Registration do
         {:ok, _} =
           Accounts.deliver_user_confirmation_instructions(user, &url(~p"/users/confirm/#{&1}"))
 
-        # NOTE:
-        # User가 추가될 때 Role에 user_count 1 가산
         Enum.each(user.roles, fn role ->
           Accounts.increase_user_count(role)
         end)

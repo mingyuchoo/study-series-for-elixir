@@ -2,7 +2,6 @@ defmodule Core.Repo.Migrations.AddUserIdToConversations do
   use Ecto.Migration
 
   def change do
-    # 기존 dev 데이터 제거 (사용자 스코프 전환에 맞춘 클린업)
     execute "DELETE FROM messages", ""
     execute "DELETE FROM agent_interactions", ""
     execute "DELETE FROM agent_tasks", ""

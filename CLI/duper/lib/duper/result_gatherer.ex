@@ -4,8 +4,6 @@ defmodule Duper.ResultGatherer do
 
   @me ResultGetherer
 
-  # API
-
   def start_link(worker_count) do
     GenServer.start_link(__MODULE__, worker_count, name: @me)
   end
@@ -17,8 +15,6 @@ defmodule Duper.ResultGatherer do
   def result(path, hash) do
     GenServer.cast(@me, {:result, path, hash})
   end
-
-  # Server
 
   def init(worker_count) do
     Process.send_after(self(), :kickoff, 0)

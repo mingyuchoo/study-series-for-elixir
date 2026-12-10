@@ -64,10 +64,8 @@ defmodule Identicon do
   def draw_image(%{color: {r, g, b}, pixel_map: pixel_map}) do
     alias Image, as: Img
 
-    # 250x250 흰색 배경 이미지 생성
     {:ok, img} = Img.new(250, 250, color: :white)
 
-    # 각 사각형을 배경 위에 합성
     img =
       Enum.reduce(pixel_map, img, fn {{x1, y1}, {x2, y2}}, acc_img ->
         width = x2 - x1
@@ -77,7 +75,6 @@ defmodule Identicon do
         composed
       end)
 
-    # 바이너리 PNG로 변환
     {:ok, binary} = Img.write(img, :memory, suffix: ".png")
     binary
   end

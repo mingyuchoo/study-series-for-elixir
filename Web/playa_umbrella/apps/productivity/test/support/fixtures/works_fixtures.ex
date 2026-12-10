@@ -10,7 +10,6 @@ defmodule Productivity.WorksFixtures do
   def unique_list_title, do: "List#{System.unique_integer()}"
 
   def valid_list_attributes(attrs \\ %{}) do
-    # Create a test user using Playa fixtures to ensure proper setup
     user = user_fixture()
 
     Enum.into(attrs, %{
@@ -32,7 +31,6 @@ defmodule Productivity.WorksFixtures do
   def unique_item_title, do: "Item#{System.unique_integer()}"
 
   def valid_item_attributes(list_id, attrs \\ %{}) do
-    # Create a test user using Playa fixtures to ensure proper setup
     user = user_fixture()
 
     Enum.into(attrs, %{

@@ -4,7 +4,6 @@ defmodule Core.MCP.ServerTest do
   alias Core.MCP.Server
 
   setup do
-    # 테스트용 서버 시작 (이미 실행 중이면 재사용)
     case Process.whereis(Server) do
       nil ->
         {:ok, _pid} = Server.start_link()
@@ -83,7 +82,6 @@ defmodule Core.MCP.ServerTest do
       assert response["id"] == 2
       assert is_list(response["result"]["tools"])
 
-      # 기본 도구들이 포함되어 있는지 확인
       tool_names = Enum.map(response["result"]["tools"], & &1["name"])
       assert "calculate" in tool_names
       assert "get_current_time" in tool_names
@@ -184,7 +182,6 @@ defmodule Core.MCP.ServerTest do
       assert response["id"] == 7
       assert is_list(response["result"]["resources"])
 
-      # 메타 리소스가 포함되어 있는지 확인
       uris = Enum.map(response["result"]["resources"], & &1["uri"])
       assert "config://agents" in uris
       assert "config://skills" in uris

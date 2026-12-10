@@ -65,7 +65,6 @@ defmodule Core.LLM.AzureOpenAI do
          :ok <- RunStore.reserve_model_call(Process.get(:agent_run_id)) do
       model = Keyword.get(opts, :model, config.deployment)
 
-      # GPT-5 계열 Azure 배포는 temperature 기본값 1.0만 허용하는 경우가 있다.
       default_temperature = 1.0
 
       body =
@@ -114,7 +113,6 @@ defmodule Core.LLM.AzureOpenAI do
          :ok <- RunStore.reserve_model_call(Process.get(:agent_run_id)) do
       model = Keyword.get(opts, :model, config.deployment)
 
-      # GPT-5 계열 Azure 배포는 temperature 기본값 1.0만 허용하는 경우가 있다.
       default_temperature = 1.0
 
       body =
@@ -151,15 +149,11 @@ defmodule Core.LLM.AzureOpenAI do
     end
   end
 
-  # 비공개 함수들
-
   defp get_config do
     config = %{
       endpoint: Application.get_env(:core, :azure_openai_endpoint),
       api_key: Application.get_env(:core, :azure_openai_api_key),
       api_version: Application.get_env(:core, :azure_openai_api_version, @default_api_version),
-      # Azure 의 URL 경로는 모델명이 아니라 "배포(deployment) 이름" 이므로
-      # 환경 변수로 노출해 사용자가 자신의 리소스에 맞게 지정할 수 있게 한다.
       deployment: Application.get_env(:core, :azure_openai_deployment, @default_model)
     }
 

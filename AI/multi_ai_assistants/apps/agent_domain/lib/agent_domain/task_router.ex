@@ -30,14 +30,11 @@ defmodule AgentDomain.TaskRouter do
     end
   end
 
-  # 비공개 함수들
-
   defp calculate_match_score(user_request, worker, rules) do
     description_score = calculate_description_score(user_request, worker.description)
     tools_score = calculate_tools_score(user_request, worker.enabled_tools, rules)
     name_score = calculate_name_score(user_request, worker.name, rules)
 
-    # 가중 평균
     description_score * 0.5 + tools_score * 0.3 + name_score * 0.2
   end
 
@@ -46,7 +43,6 @@ defmodule AgentDomain.TaskRouter do
       request_lower = String.downcase(user_request)
       desc_lower = String.downcase(desc)
 
-      # 키워드 일치 개수 계산
       keywords = extract_keywords(desc_lower)
 
       matches =
@@ -61,7 +57,6 @@ defmodule AgentDomain.TaskRouter do
   defp calculate_tools_score(user_request, enabled_tools, rules) do
     request_lower = String.downcase(user_request)
 
-    # 요청이 도메인 키워드와 일치하는지 확인
     matching_domains =
       Enum.filter(rules.domain_keywords, fn {_domain, keywords} ->
         Enum.any?(keywords, &String.contains?(request_lower, &1))
@@ -81,9 +76,6 @@ defmodule AgentDomain.TaskRouter do
     end
   end
 
-  # 도구가 매칭 도메인에 속하는지 판정합니다.
-  # 1) DB 명시 매핑 우선 — 프로덕션 도구명을 정확히 매칭
-  # 2) 폴백으로 부분문자열 매칭 — 테스트 픽스처/구버전 도구명 호환
   defp tool_matches_domain?(tool, domains, tool_to_domain) do
     case Map.get(tool_to_domain, tool) do
       nil -> Enum.any?(domains, &String.contains?(tool, &1))
@@ -95,13 +87,11 @@ defmodule AgentDomain.TaskRouter do
     request_lower = String.downcase(user_request)
     name_lower = String.downcase(name)
 
-    # 이름에서 Worker 타입 추출 (예: "calculator_worker"에서 "calculator")
     worker_type =
       name_lower
       |> String.replace("_worker", "")
       |> String.replace("_agent", "")
 
-    # Worker 타입 키워드가 일치하는지 확인 (예: "research" → "web_search" 도메인)
     domain = Map.get(rules.name_type_to_domain, worker_type, worker_type)
 
     domain_keywords = Map.get(rules.domain_keywords, domain, [])

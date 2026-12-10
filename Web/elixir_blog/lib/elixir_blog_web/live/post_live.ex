@@ -33,7 +33,6 @@ defmodule ElixirBlogWeb.PostLive do
   end
 
   def handle_event("scroll_to_section", %{"id" => _id}, socket) do
-    # Client-side JavaScript will handle actual scrolling
     {:noreply, socket}
   end
 

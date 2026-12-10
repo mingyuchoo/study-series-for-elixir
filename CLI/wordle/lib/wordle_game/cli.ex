@@ -31,7 +31,6 @@ defmodule WordleGame.CLI do
     remaining = Game.remaining_guesses(game)
     IO.puts("\n남은 기회: #{remaining}번")
 
-    # 이전 추측 결과 표시
     display_guesses(game.guesses)
 
     case IO.gets("단어 입력: ") do

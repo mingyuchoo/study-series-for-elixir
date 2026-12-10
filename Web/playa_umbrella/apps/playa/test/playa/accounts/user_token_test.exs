@@ -45,7 +45,6 @@ defmodule Playa.Accounts.UserTokenTest do
       {token, user_token} = UserToken.build_session_token(user)
       Repo.insert!(user_token)
 
-      # 토큰을 61일 전으로 백데이트 (세션 유효기간 60일)
       Repo.update_all(
         from(t in UserToken, where: t.user_id == ^user.id),
         set: [inserted_at: ~N[2020-01-01 00:00:00]]
@@ -71,7 +70,6 @@ defmodule Playa.Accounts.UserTokenTest do
       assert user_token.sent_to == user.email
       assert user_token.user_id == user.id
 
-      # 토큰은 해시되어 있어야 함
       assert byte_size(user_token.token) == 32
       assert user_token.token != encoded_token
     end
@@ -143,7 +141,6 @@ defmodule Playa.Accounts.UserTokenTest do
       {encoded_token, user_token} = UserToken.build_email_token(user, "confirm")
       Repo.insert!(user_token)
 
-      # 토큰을 8일 전으로 백데이트 (confirm 유효기간 7일)
       Repo.update_all(
         from(t in UserToken, where: t.user_id == ^user.id),
         set: [inserted_at: ~N[2020-01-01 00:00:00]]
@@ -158,7 +155,6 @@ defmodule Playa.Accounts.UserTokenTest do
       {encoded_token, user_token} = UserToken.build_email_token(user, "reset_password")
       Repo.insert!(user_token)
 
-      # 토큰을 2일 전으로 백데이트 (reset_password 유효기간 1일)
       Repo.update_all(
         from(t in UserToken, where: t.user_id == ^user.id),
         set: [inserted_at: ~N[2020-01-01 00:00:00]]
@@ -173,7 +169,6 @@ defmodule Playa.Accounts.UserTokenTest do
       {encoded_token, user_token} = UserToken.build_email_token(user, "confirm")
       Repo.insert!(user_token)
 
-      # 사용자 이메일 변경
       Repo.update!(User.email_changeset(user, %{email: "new-#{user.email}"}))
 
       {:ok, query} = UserToken.verify_email_token_query(encoded_token, "confirm")
@@ -203,7 +198,6 @@ defmodule Playa.Accounts.UserTokenTest do
       {encoded_token, user_token} = UserToken.build_email_token(user, "change:#{user.email}")
       Repo.insert!(user_token)
 
-      # change: 접두사가 없는 컨텍스트로 검증 시도
       assert_raise FunctionClauseError, fn ->
         UserToken.verify_change_email_token_query(encoded_token, "invalid_context")
       end
@@ -215,7 +209,6 @@ defmodule Playa.Accounts.UserTokenTest do
       {encoded_token, user_token} = UserToken.build_email_token(user, context)
       Repo.insert!(user_token)
 
-      # 토큰을 8일 전으로 백데이트 (change_email 유효기간 7일)
       Repo.update_all(
         from(t in UserToken, where: t.user_id == ^user.id),
         set: [inserted_at: ~N[2020-01-01 00:00:00]]
@@ -273,7 +266,6 @@ defmodule Playa.Accounts.UserTokenTest do
     setup do
       user = user_fixture()
 
-      # 여러 종류의 토큰 생성
       {_token1, session_token} = UserToken.build_session_token(user)
       Repo.insert!(session_token)
 
@@ -329,7 +321,6 @@ defmodule Playa.Accounts.UserTokenTest do
       query = UserToken.by_user_and_contexts_query(user1, :all)
       tokens = Repo.all(query)
 
-      # user1은 3개, user2의 토큰은 포함되지 않음
       assert length(tokens) == 3
       assert Enum.all?(tokens, fn t -> t.user_id == user1.id end)
     end
@@ -340,7 +331,6 @@ defmodule Playa.Accounts.UserTokenTest do
       user = user_fixture()
       {token, user_token} = UserToken.build_session_token(user)
 
-      # 세션 토큰은 원본 그대로 저장
       assert user_token.token == token
     end
 
@@ -348,11 +338,9 @@ defmodule Playa.Accounts.UserTokenTest do
       user = user_fixture()
       {encoded_token, user_token} = UserToken.build_email_token(user, "confirm")
 
-      # 이메일 토큰은 해시되어 저장
       assert user_token.token != encoded_token
       assert byte_size(user_token.token) == 32
 
-      # encoded_token은 Base64 URL 인코딩되어 있음
       assert is_binary(encoded_token)
     end
 
@@ -371,7 +359,6 @@ defmodule Playa.Accounts.UserTokenTest do
       {token, user_token} = UserToken.build_session_token(user)
       Repo.insert!(user_token)
 
-      # 59일 전
       Repo.update_all(
         from(t in UserToken, where: t.user_id == ^user.id),
         set: [
@@ -388,7 +375,6 @@ defmodule Playa.Accounts.UserTokenTest do
       {token, user_token} = UserToken.build_email_token(user, "confirm")
       Repo.insert!(user_token)
 
-      # 6일 전
       Repo.update_all(
         from(t in UserToken, where: t.user_id == ^user.id),
         set: [
@@ -405,7 +391,6 @@ defmodule Playa.Accounts.UserTokenTest do
       {token, user_token} = UserToken.build_email_token(user, "reset_password")
       Repo.insert!(user_token)
 
-      # 23시간 전
       Repo.update_all(
         from(t in UserToken, where: t.user_id == ^user.id),
         set: [

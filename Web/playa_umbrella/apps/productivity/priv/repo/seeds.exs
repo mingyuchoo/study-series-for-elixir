@@ -1,14 +1,3 @@
-# Script for populating the database. You can run it as:
-#
-#     mix run priv/repo/seeds.exs
-#
-# Inside the script, you can read and write to any of your
-# repositories directly:
-#
-#     Productivity.Repo.insert!(%Productivity.SomeSchema{})
-#
-# We recommend using the bang functions (`insert!`, `update!`
-# and so on) as they will fail if something goes wrong.
 
 alias Productivity.Works
 alias Productivity.Works.List
@@ -32,7 +21,6 @@ alias Productivity.Repo
   end
 end)
 
-# Get list IDs by title
 home_list = Repo.get_by(List, title: "Home", user_id: 1)
 office_list = Repo.get_by(List, title: "Office", user_id: 1)
 community_list = Repo.get_by(List, title: "Community", user_id: 1)

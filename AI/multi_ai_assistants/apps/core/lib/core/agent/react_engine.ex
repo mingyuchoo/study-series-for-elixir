@@ -119,8 +119,6 @@ defmodule Core.Agent.ReactEngine do
     end
   end
 
-  # 비공개 함수들
-
   defp agent_loop(_messages, _tools, iteration, max_iterations)
        when iteration >= max_iterations do
     Logger.warning("Max iterations (#{max_iterations}) reached")
@@ -133,7 +131,6 @@ defmodule Core.Agent.ReactEngine do
 
     case AzureOpenAI.chat_completion(formatted_messages, tools: formatted_tools) do
       {:ok, %{tool_calls: nil, content: content}} ->
-        # 도구 호출 없음 - 최종 응답 반환
         assistant_message = %{
           role: "assistant",
           content: content,
@@ -144,7 +141,6 @@ defmodule Core.Agent.ReactEngine do
         {:ok, content, ChatProtocol.append_item(messages, assistant_message)}
 
       {:ok, %{tool_calls: tool_calls, content: content}} when is_list(tool_calls) ->
-        # 도구 호출 존재 - 도구 실행 후 루프 계속
         assistant_message = %{
           role: "assistant",
           content: content || "",
@@ -165,7 +161,6 @@ defmodule Core.Agent.ReactEngine do
     end
   end
 
-  # 스트리밍 버전의 agent_loop
   defp agent_loop_stream(_messages, _tools, _stream_callback, iteration, max_iterations)
        when iteration >= max_iterations do
     Logger.warning("Max iterations (#{max_iterations}) reached in streaming mode")
@@ -176,7 +171,6 @@ defmodule Core.Agent.ReactEngine do
     formatted_messages = ChatProtocol.format_messages_for_api(messages)
     formatted_tools = ChatProtocol.format_tools_for_api(tools)
 
-    # 스트리밍 응답 수집을 위한 상태
     state = %{
       content: "",
       tool_calls: [],
@@ -184,7 +178,6 @@ defmodule Core.Agent.ReactEngine do
       finish_reason: nil
     }
 
-    # 스트리밍 콜백 래퍼 - 청크를 수집하면서 실시간으로 콜백 호출
     {final_state, http_result} =
       stream_with_callback(formatted_messages, formatted_tools, stream_callback, state)
 
@@ -278,7 +271,6 @@ defmodule Core.Agent.ReactEngine do
   end
 
   defp stream_with_callback(messages, tools, stream_callback, initial_state) do
-    # 상태를 프로세스 딕셔너리에 저장 (스트리밍 콜백에서 접근용)
     Process.put(:stream_state, initial_state)
     Process.put(:stream_callback, stream_callback)
 
@@ -305,7 +297,6 @@ defmodule Core.Agent.ReactEngine do
     delta = choice["delta"] || %{}
     finish_reason = choice["finish_reason"]
 
-    # 텍스트 콘텐츠 처리
     state =
       case delta["content"] do
         nil ->
@@ -315,12 +306,10 @@ defmodule Core.Agent.ReactEngine do
           state
 
         content ->
-          # 실시간으로 텍스트 청크 전송
           callback.({:chunk, content})
           %{state | content: state.content <> content}
       end
 
-    # 도구 호출 처리
     state =
       case delta["tool_calls"] do
         nil ->
@@ -332,7 +321,6 @@ defmodule Core.Agent.ReactEngine do
           end)
       end
 
-    # 완료 처리
     state =
       if finish_reason do
         callback.({:finish, finish_reason})

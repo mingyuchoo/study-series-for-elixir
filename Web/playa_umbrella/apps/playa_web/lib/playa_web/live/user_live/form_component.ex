@@ -85,8 +85,6 @@ defmodule PlayaWeb.UserLive.FormComponent do
 
         notify_parent({:saved, user})
 
-        # NOTE:
-        # User가 추가될 때 Role에 user_count 1 가산
         Enum.each(user.roles, fn role ->
           Accounts.increase_user_count(role)
         end)
@@ -109,8 +107,6 @@ defmodule PlayaWeb.UserLive.FormComponent do
   end
 
   defp assign_form(socket, %Ecto.Changeset{} = changeset) do
-    # NOTE:
-    # 폼을 만들 때 :roles 데이터 가져오기
     socket
     |> assign(:form, to_form(changeset))
     |> assign(:roles, Accounts.list_roles())

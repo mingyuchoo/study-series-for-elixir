@@ -8,8 +8,6 @@ defmodule Core.Contexts.Accounts do
   alias Core.Repo
   alias Core.Schema.{User, UserToken}
 
-  ## 사용자 조회
-
   def get_user_by_email(email) when is_binary(email) do
     Repo.get_by(User, email: String.downcase(email))
   end
@@ -22,8 +20,6 @@ defmodule Core.Contexts.Accounts do
 
   def get_user!(id), do: Repo.get!(User, id)
 
-  ## 등록
-
   def register_user(attrs) do
     %User{}
     |> User.registration_changeset(attrs)
@@ -33,8 +29,6 @@ defmodule Core.Contexts.Accounts do
   def change_user_registration(%User{} = user, attrs \\ %{}) do
     User.registration_changeset(user, attrs, hash_password: false, validate_email: false)
   end
-
-  ## 이메일 변경
 
   def change_user_email(user, attrs \\ %{}) do
     User.email_changeset(user, attrs, validate_email: false)
@@ -46,8 +40,6 @@ defmodule Core.Contexts.Accounts do
     |> User.validate_current_password(password)
     |> Ecto.Changeset.apply_action(:update)
   end
-
-  ## 비밀번호 변경
 
   def change_user_password(user, attrs \\ %{}) do
     User.password_changeset(user, attrs, hash_password: false)
@@ -68,8 +60,6 @@ defmodule Core.Contexts.Accounts do
       {:error, :user, changeset, _} -> {:error, changeset}
     end
   end
-
-  ## 세션
 
   def generate_user_session_token(user) do
     {token, user_token} = UserToken.build_session_token(user)

@@ -6,10 +6,8 @@ end
 
 some_result = 1
 handle_result.({:ok, some_result})
-# Handle result...
 
 handle_result.({:error})
-# An error has occurred!
 
 defmodule Functions do
   defmodule Greeter do

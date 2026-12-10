@@ -62,10 +62,6 @@ defmodule Productivity.Works do
     %List{}
     |> List.changeset(attrs)
     |> Repo.insert()
-    # IMPORTANT:
-    # 리스트를 생성한 뒤 preload 하지 않으면
-    # 연관된 데이터가 없어 목록을 화면에 표현할 때
-    # 오류가 발생할 수 있음
     |> case do
       {:ok, list} -> {:ok, Repo.preload(list, [:user, :items])}
       {:error, changeset} -> {:error, changeset}
@@ -93,7 +89,6 @@ defmodule Productivity.Works do
 
   def increase_item_count(%List{} = list) do
     list
-    # NOTE: 모든 연관 관계를 preload 함
     |> Repo.preload([:user, :items])
     |> List.changeset(%{item_count: list.item_count + 1})
     |> Repo.update()
@@ -103,7 +98,6 @@ defmodule Productivity.Works do
     new_item_count = max(list.item_count - 1, 0)
 
     list
-    # NOTE: 모든 연관 관계를 preload 함
     |> Repo.preload([:user, :items])
     |> List.changeset(%{item_count: new_item_count})
     |> Repo.update()
@@ -138,12 +132,9 @@ defmodule Productivity.Works do
   """
   def change_list(%List{} = list, attrs \\ %{}) do
     list
-    # NOTE: 모든 연관 관계를 preload 함
     |> Repo.preload([:user, :items])
     |> List.changeset(attrs)
   end
-
-  # ---------------------------------------------------------------------
 
   alias Productivity.Works.Item
 
@@ -213,10 +204,6 @@ defmodule Productivity.Works do
     %Item{}
     |> Item.changeset(attrs)
     |> Repo.insert()
-    # IMPORTANT:
-    # 리스트를 생성한 뒤 preload 하지 않으면
-    # 연관된 데이터가 없어 목록을 화면에 표현할 때
-    # 오류가 발생할 수 있음
     |> case do
       {:ok, item} -> {:ok, Repo.preload(item, [:user, :list])}
       {:error, changeset} -> {:error, changeset}

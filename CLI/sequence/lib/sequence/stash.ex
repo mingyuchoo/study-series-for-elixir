@@ -4,8 +4,6 @@ defmodule Sequence.Stash do
 
   @me __MODULE__
 
-  # API 함수
-
   @doc """
   스태시 서버를 시작합니다.
   """
@@ -26,8 +24,6 @@ defmodule Sequence.Stash do
   def update(new_number) do
     GenServer.cast(@me, {:update, new_number})
   end
-
-  # 콜백 함수
 
   @impl GenServer
   def init(initial_number) do

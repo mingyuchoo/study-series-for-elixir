@@ -15,9 +15,6 @@ defmodule ElixirGuiTodo.MixProject do
     ]
   end
 
-  # Configuration for the OTP application.
-  #
-  # Type `mix help compile.app` for more information.
   def application do
     [
       mod: {ElixirGuiTodo.Application, []},
@@ -31,17 +28,12 @@ defmodule ElixirGuiTodo.MixProject do
     ]
   end
 
-  # Specifies which paths to compile per environment.
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_), do: ["lib"]
 
-  # Specifies your project dependencies.
-  #
-  # Type `mix help deps` for examples and options.
   defp deps do
     [
       {:phoenix, "~> 1.8.17"},
-      # Includes the upstream Elixir 1.20 compiler deprecation fix, not yet released on Hex.
       {:phoenix_ecto,
        github: "phoenixframework/phoenix_ecto", ref: "a0c342b5a57581037974cc992a23f4f89a77b29f"},
       {:ecto_sql, "~> 3.15.0"},
@@ -61,7 +53,6 @@ defmodule ElixirGuiTodo.MixProject do
        depth: 1},
       {:telemetry_metrics, "~> 1.2.0"},
       {:telemetry_poller, "~> 1.3.0"},
-      # Includes the upstream Elixir 1.20 compiler fixes, not yet released on Hex.
       {:gettext,
        github: "elixir-gettext/gettext", ref: "0006cec94a4af0f1a8785bb15e3ab401a83df885"},
       {:jason, "~> 1.4.5"},
@@ -70,12 +61,6 @@ defmodule ElixirGuiTodo.MixProject do
     ]
   end
 
-  # Aliases are shortcuts or tasks specific to the current project.
-  # For example, to install project dependencies and perform other setup tasks, run:
-  #
-  #     $ mix setup
-  #
-  # See the documentation for `Mix` for more info on aliases.
   defp aliases do
     [
       setup: ["deps.get", "ecto.setup", "assets.setup", "assets.build"],

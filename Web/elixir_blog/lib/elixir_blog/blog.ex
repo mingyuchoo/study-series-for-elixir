@@ -8,8 +8,6 @@ defmodule ElixirBlog.Blog do
   alias ElixirBlog.Repo
   alias ElixirBlog.Blog.{Post, Tag, Subscription}
 
-  # Post queries
-
   @doc """
   Returns a list of popular posts for carousel and popular grid.
   Posts are filtered by is_popular flag and ordered by published_at descending.
@@ -140,8 +138,6 @@ defmodule ElixirBlog.Blog do
     |> Repo.one!()
   end
 
-  # Tag queries
-
   @doc """
   Returns all tags with post counts, optionally sorted.
 
@@ -162,14 +158,12 @@ defmodule ElixirBlog.Blog do
   def list_tags_with_post_counts(opts \\ []) do
     sort_by = Keyword.get(opts, :sort, :alphabetical)
 
-    # Subquery to count posts per tag
     post_counts =
       from(pt in "post_tags",
         group_by: pt.tag_id,
         select: %{tag_id: pt.tag_id, post_count: count(pt.post_id)}
       )
 
-    # Main query joining tags with post counts
     query =
       from(t in Tag,
         left_join: pc in subquery(post_counts),
@@ -182,7 +176,6 @@ defmodule ElixirBlog.Blog do
         }
       )
 
-    # Apply sorting
     query =
       case sort_by do
         :alphabetical -> order_by(query, [t], asc: t.name)
@@ -242,8 +235,6 @@ defmodule ElixirBlog.Blog do
         {:ok, tag}
     end
   end
-
-  # Subscription queries
 
   @doc """
   Creates a new subscription.

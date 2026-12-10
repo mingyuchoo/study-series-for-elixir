@@ -16,8 +16,6 @@ defmodule Core.Agent.Tools.Firecrawl do
 
   @base_url "https://api.firecrawl.dev"
 
-  # 도구 정의
-
   def definition("firecrawl_scrape") do
     %{
       name: "firecrawl_scrape",
@@ -58,8 +56,6 @@ defmodule Core.Agent.Tools.Firecrawl do
 
   def definition(_), do: nil
 
-  # 도구 실행
-
   def execute("firecrawl_scrape", %{"url" => url}) do
     case get_api_key() do
       {:ok, api_key} ->
@@ -82,8 +78,6 @@ defmodule Core.Agent.Tools.Firecrawl do
         {:error, reason}
     end
   end
-
-  # 비공개 함수들
 
   defp get_api_key do
     case System.get_env("FIRECRAWL_API_KEY") do

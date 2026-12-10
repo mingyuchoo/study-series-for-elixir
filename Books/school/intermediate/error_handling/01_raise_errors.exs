@@ -32,6 +32,5 @@ defmodule RaiseErrors do
   end
 end
 
-# RaiseErrors.get_raise()
 RaiseErrors.try_rescue()
 RaiseErrors.try_rescue_after()

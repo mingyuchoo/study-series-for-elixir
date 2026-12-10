@@ -61,7 +61,6 @@ defmodule PlayaWeb.ListLive.ListFormComponent do
     {:ok,
      socket
      |> assign(assigns)
-     # Scope를 소켓에 전달
      |> assign(:scope, scope)
      |> assign_form(changeset)}
   end
@@ -98,9 +97,6 @@ defmodule PlayaWeb.ListLive.ListFormComponent do
 
   defp save_list(socket, :list_new, list_params) do
     list_params
-    # IMPORTANT:
-    # 보안 목적으로 render에서 처리하지 않고
-    # 함수 안에서 user_id를 넣음
     |> Map.put("user_id", socket.assigns.scope.current_user_id)
     |> Works.create_list()
     |> case do

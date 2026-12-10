@@ -42,7 +42,6 @@ config :web,
        |> String.split(",", trim: true)
        |> Enum.map(&String.downcase(String.trim(&1)))
 
-# 프로덕션용 런타임 설정
 if config_env() == :prod do
   database_path = System.get_env("DATABASE_PATH", default_prod_database_path)
 

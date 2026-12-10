@@ -3,15 +3,12 @@ defmodule Core.Agent.SkillRegistryTest do
 
   alias Core.Agent.SkillRegistry
 
-  # 프로젝트 루트 기준 절대 경로 계산
   @skills_dir Path.join([__DIR__, "..", "..", "..", "..", "..", "config", "skills"])
               |> Path.expand()
 
-  # 테스트용 임시 스킬 디렉토리
   @test_skills_dir Path.join([System.tmp_dir!(), "test_skills_#{:rand.uniform(10000)}"])
 
   setup do
-    # 테스트 전에 스킬을 명시적으로 로드
     {:ok, skills} = SkillRegistry.load_all_skills(@skills_dir)
     {:ok, skills: skills}
   end
@@ -41,7 +38,6 @@ defmodule Core.Agent.SkillRegistryTest do
       assert skill.display_name == "Research Report Generator"
       assert is_list(skill.allowed_tools)
       assert "search_web" in skill.allowed_tools
-      # 하위 호환성: required_tools도 동일 값
       assert skill.required_tools == skill.allowed_tools
     end
 
@@ -52,7 +48,6 @@ defmodule Core.Agent.SkillRegistryTest do
 
   describe "get_available_skills/1" do
     test "enabled_tools에 맞는 스킬만 필터링한다" do
-      # research-report는 search_web, write_file 필요
       available = SkillRegistry.get_available_skills(["search_web", "write_file"])
 
       skill_names = Enum.map(available, & &1.name)
@@ -60,7 +55,6 @@ defmodule Core.Agent.SkillRegistryTest do
     end
 
     test "필요한 도구가 없으면 해당 스킬은 제외된다" do
-      # read_file만 있으면 research-report는 사용 불가 (search_web 없음)
       available = SkillRegistry.get_available_skills(["read_file"])
 
       skill_names = Enum.map(available, & &1.name)
@@ -94,16 +88,13 @@ defmodule Core.Agent.SkillRegistryTest do
     test "스킬은 올바른 필드를 가진다 (Agent Skills 명세)" do
       skill = SkillRegistry.get_skill("research-report")
 
-      # 필수 필드
       assert Map.has_key?(skill, :name)
       assert Map.has_key?(skill, :description)
 
-      # 선택 필드 (명세)
       assert Map.has_key?(skill, :allowed_tools)
       assert Map.has_key?(skill, :license)
       assert Map.has_key?(skill, :compatibility)
 
-      # 추가 필드 (구현)
       assert Map.has_key?(skill, :display_name)
       assert Map.has_key?(skill, :required_tools)
       assert Map.has_key?(skill, :status)
@@ -123,7 +114,6 @@ defmodule Core.Agent.SkillRegistryTest do
 
   describe "name 검증 (Agent Skills 명세)" do
     setup do
-      # 테스트용 임시 디렉토리 생성
       File.rm_rf!(@test_skills_dir)
       File.mkdir_p!(@test_skills_dir)
 
@@ -242,7 +232,6 @@ defmodule Core.Agent.SkillRegistryTest do
     end
   end
 
-  # Helper: 테스트용 스킬 생성
   defp create_test_skill(dir_name, skill_name, description) do
     skill_dir = Path.join(@test_skills_dir, dir_name)
     File.mkdir_p!(skill_dir)

@@ -9,11 +9,7 @@ defmodule ElixirBlogWeb.Telemetry do
   @impl true
   def init(_arg) do
     children = [
-      # Telemetry poller will execute the given period measurements
-      # every 10_000ms. Learn more here: https://hexdocs.pm/telemetry_metrics
       {:telemetry_poller, measurements: periodic_measurements(), period: 10_000}
-      # Add reporters as children of your supervision tree.
-      # {Telemetry.Metrics.ConsoleReporter, metrics: metrics()}
     ]
 
     Supervisor.init(children, strategy: :one_for_one)
@@ -21,7 +17,6 @@ defmodule ElixirBlogWeb.Telemetry do
 
   def metrics do
     [
-      # Phoenix Metrics
       summary("phoenix.endpoint.start.system_time",
         unit: {:native, :millisecond}
       ),
@@ -52,7 +47,6 @@ defmodule ElixirBlogWeb.Telemetry do
         unit: {:native, :millisecond}
       ),
 
-      # LiveView Metrics
       summary("phoenix.live_view.mount.start.system_time",
         tags: [:view],
         unit: {:native, :millisecond}
@@ -78,7 +72,6 @@ defmodule ElixirBlogWeb.Telemetry do
         unit: {:native, :millisecond}
       ),
 
-      # Blog-specific Metrics
       counter("elixir_blog.markdown.parse.count",
         tags: [:result],
         description: "Number of markdown parse operations"
@@ -103,7 +96,6 @@ defmodule ElixirBlogWeb.Telemetry do
         description: "Time to load and render a blog post"
       ),
 
-      # Database Metrics
       summary("elixir_blog.repo.query.total_time",
         unit: {:native, :millisecond},
         description: "The sum of the other measurements"
@@ -126,7 +118,6 @@ defmodule ElixirBlogWeb.Telemetry do
           "The time the connection spent waiting before being checked out for the query"
       ),
 
-      # VM Metrics
       summary("vm.memory.total", unit: {:byte, :kilobyte}),
       summary("vm.total_run_queue_lengths.total"),
       summary("vm.total_run_queue_lengths.cpu"),
@@ -136,9 +127,6 @@ defmodule ElixirBlogWeb.Telemetry do
 
   defp periodic_measurements do
     [
-      # A module, function and arguments to be invoked periodically.
-      # This function must call :telemetry.execute/3 and a metric must be added above.
-      # {ElixirBlogWeb, :count_users, []}
     ]
   end
 end

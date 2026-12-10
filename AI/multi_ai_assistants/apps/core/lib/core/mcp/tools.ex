@@ -73,11 +73,7 @@ defmodule Core.MCP.Tools do
     {:error, Protocol.invalid_params_error("Missing required parameter: name")}
   end
 
-  # 비공개 함수들
-
   defp convert_to_mcp_format(tool_definition) when is_map(tool_definition) do
-    # 도구 정의를 MCP 형식으로 변환
-    # ToolRegistry는 %{name: ..., description: ..., parameters: ...} 형식 반환
     name = get_tool_name(tool_definition)
     description = get_tool_description(tool_definition)
     parameters = get_tool_parameters(tool_definition)
@@ -91,7 +87,6 @@ defmodule Core.MCP.Tools do
   end
 
   defp get_tool_name(tool) do
-    # atom 키 또는 string 키 모두 지원
     tool[:name] || tool["name"] || tool["function"]["name"] || "unknown"
   end
 
@@ -101,7 +96,6 @@ defmodule Core.MCP.Tools do
 
   defp get_tool_parameters(tool) do
     params = tool[:parameters] || tool["parameters"] || tool["function"]["parameters"] || %{}
-    # atom 키를 문자열 키로 변환
     stringify_keys(params)
   end
 

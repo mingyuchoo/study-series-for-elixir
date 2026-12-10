@@ -19,11 +19,6 @@ defmodule Productivity.Works.Item do
 
   @doc false
   def changeset(item, attrs) do
-    # NOTE:
-    # changeset 함수 내에서 put_assoc을 사용하지 않고,
-    # belongs_to 관계에서 user_id 필드만 업데이트함
-    # user_id로 관계를 관리하면 put_assoc을 사용하는 것보다
-    # 데이터 관리가 더 명확해짐
     item
     |> cast(attrs, [:title, :description, :status, :user_id, :list_id])
     |> validate_required([:title, :description, :status, :user_id, :list_id])

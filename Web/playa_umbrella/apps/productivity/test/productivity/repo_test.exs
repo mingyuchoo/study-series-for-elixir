@@ -14,7 +14,6 @@ defmodule Productivity.RepoTest do
     end
 
     test "repo can perform basic queries" do
-      # Test that the repo is functional by querying schemas
       result = Repo.query("SELECT 1 as value")
       assert {:ok, %Postgrex.Result{}} = result
     end

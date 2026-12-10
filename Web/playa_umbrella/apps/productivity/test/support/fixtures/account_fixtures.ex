@@ -20,7 +20,6 @@ defmodule Productivity.AccountFixtures do
         password: "hello world!"
       })
       |> then(fn user_attrs ->
-        # Insert directly into playa schema using Productivity.Repo
         Productivity.Repo.insert(
           %Playa.Accounts.User{}
           |> Playa.Accounts.User.registration_changeset(user_attrs),

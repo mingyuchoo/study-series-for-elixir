@@ -13,10 +13,6 @@ defmodule Playa.Accounts do
 
   alias Playa.Accounts.{Users, Sessions, Roles, RoleAssignments}
 
-  # ---------------------------------------------------------------------------
-  # Users - 사용자 관리
-  # ---------------------------------------------------------------------------
-
   @doc "이메일로 사용자 조회"
   defdelegate get_user_by_email(email), to: Users, as: :get_by_email
 
@@ -67,10 +63,6 @@ defmodule Playa.Accounts do
   @doc "사용자 changeset"
   defdelegate change_user(user, attrs \\ %{}), to: Users, as: :change
 
-  # ---------------------------------------------------------------------------
-  # Sessions - 세션 및 인증
-  # ---------------------------------------------------------------------------
-
   @doc "세션 토큰 생성"
   defdelegate generate_user_session_token(user), to: Sessions, as: :generate_token
 
@@ -113,10 +105,6 @@ defmodule Playa.Accounts do
   @doc "비밀번호 업데이트"
   defdelegate update_user_password(user, password, attrs), to: Sessions
 
-  # ---------------------------------------------------------------------------
-  # Roles - 역할 관리
-  # ---------------------------------------------------------------------------
-
   @doc "모든 역할 목록"
   defdelegate list_roles(), to: Roles, as: :list
 
@@ -149,10 +137,6 @@ defmodule Playa.Accounts do
 
   @doc "역할의 사용자 카운트 감소"
   defdelegate decrease_user_count(role), to: Roles
-
-  # ---------------------------------------------------------------------------
-  # RoleAssignments - 역할-사용자 관계
-  # ---------------------------------------------------------------------------
 
   @doc "모든 역할-사용자 관계 목록"
   defdelegate list_role_user(), to: RoleAssignments, as: :list

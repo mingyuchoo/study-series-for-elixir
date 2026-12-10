@@ -30,12 +30,10 @@ defmodule Core.Schema.AgentTaskTest do
       supervisor: supervisor,
       conversation: conversation
     } do
-      # conversation_id 누락
       changeset = AgentTask.changeset(%AgentTask{}, %{supervisor_id: supervisor.id})
       refute changeset.valid?
       assert errors_on(changeset)[:conversation_id]
 
-      # supervisor_id 누락
       changeset = AgentTask.changeset(%AgentTask{}, %{conversation_id: conversation.id})
       refute changeset.valid?
       assert errors_on(changeset)[:supervisor_id]
@@ -173,7 +171,6 @@ defmodule Core.Schema.AgentTaskTest do
 
       changeset = AgentTask.changeset(%AgentTask{}, attrs)
 
-      # SQLite에서는 외래키 위반 시 Ecto.ConstraintError 예외가 발생
       assert_raise Ecto.ConstraintError, fn ->
         Repo.insert!(changeset)
       end
@@ -187,7 +184,6 @@ defmodule Core.Schema.AgentTaskTest do
 
       changeset = AgentTask.changeset(%AgentTask{}, attrs)
 
-      # SQLite에서는 외래키 위반 시 Ecto.ConstraintError 예외가 발생
       assert_raise Ecto.ConstraintError, fn ->
         Repo.insert!(changeset)
       end
@@ -197,7 +193,6 @@ defmodule Core.Schema.AgentTaskTest do
       attrs = %{
         conversation_id: conversation.id,
         supervisor_id: supervisor.id
-        # worker_id 없음
       }
 
       {:ok, task} =

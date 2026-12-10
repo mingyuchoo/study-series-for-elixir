@@ -2,12 +2,9 @@ defmodule Sequence.Server do
   @moduledoc false
   use GenServer
 
-  # OTP 27 호환성을 위해 버전 업데이트
   @vsn "1"
 
   @me __MODULE__
-
-  # API 함수
 
   @doc """
   서버를 시작합니다.
@@ -29,8 +26,6 @@ defmodule Sequence.Server do
   def increment_number(delta) do
     GenServer.cast(@me, {:increment_number, delta})
   end
-
-  # 콜백 함수
 
   @impl GenServer
   def init(_) do

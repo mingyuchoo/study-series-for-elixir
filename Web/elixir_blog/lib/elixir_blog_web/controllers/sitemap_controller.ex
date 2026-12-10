@@ -4,13 +4,10 @@ defmodule ElixirBlogWeb.SitemapController do
   alias ElixirBlog.Blog
 
   def index(conn, _params) do
-    # Get all published posts
     posts = Blog.list_all_posts()
 
-    # Get base URL from endpoint configuration
     base_url = ElixirBlogWeb.Endpoint.url()
 
-    # Build sitemap XML
     sitemap_xml = """
     <?xml version="1.0" encoding="UTF-8"?>
     <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

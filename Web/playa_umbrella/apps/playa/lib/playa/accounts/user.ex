@@ -51,24 +51,13 @@ defmodule Playa.Accounts.User do
     |> cast(attrs, [:email, :password, :nickname])
     |> validate_email(opts)
     |> validate_password(opts)
-    # NOTE:
-    # :roles가 many_to_many 관계로 정의되어 있으면
-    # put_assoc/3를 사용할 수 없고
-    # 직접구현해서 사용해야 함
     |> associate_roles(attrs)
   end
 
   defp associate_roles(changeset, attrs) do
     case attrs["role_id"] do
       role_id when role_id == nil or role_id == "" ->
-        ## NOTE:
-        ## :roles 대신에 role_id를 사용해야 함
-        ## :roles 필드는 실제로 데이터베이스에 존재하지 않는 가상의 필드고,
-        ## 사용자가 직접 상호작용하는 필드는 :role_id이기 때문
-        # add_error(changeset, :role_id, "must be selected")
 
-        # NOTE:
-        # 등록 아무것도 선택하지 않았을 때는 기본 역할을 배정함
         role = Accounts.get_default_role("Appr")
         put_assoc(changeset, :roles, [role])
 
@@ -90,10 +79,6 @@ defmodule Playa.Accounts.User do
     changeset
     |> validate_required([:password])
     |> validate_length(:password, min: 12, max: 72)
-    # Examples of additional password validation:
-    # |> validate_format(:password, ~r/[a-z]/, message: "at least one lower case character")
-    # |> validate_format(:password, ~r/[A-Z]/, message: "at least one upper case character")
-    # |> validate_format(:password, ~r/[!?@#$%^&*_0-9]/, message: "at least one digit or punctuation character")
     |> maybe_hash_password(opts)
   end
 
@@ -103,10 +88,7 @@ defmodule Playa.Accounts.User do
 
     if hash_password? && password && changeset.valid? do
       changeset
-      # If using Bcrypt, then further validate it is at most 72 bytes long
       |> validate_length(:password, max: 72, count: :bytes)
-      # Hashing could be done with `Ecto.Changeset.prepare_changes/2`, but that
-      # would keep the database transaction open longer and hurt performance.
       |> put_change(:hashed_password, Bcrypt.hash_pwd_salt(password))
       |> delete_change(:password)
     else

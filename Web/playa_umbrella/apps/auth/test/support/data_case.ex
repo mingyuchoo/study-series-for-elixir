@@ -37,7 +37,6 @@ defmodule Auth.DataCase do
   Sets up the sandbox based on the test tags.
   """
   def setup_sandbox(tags) do
-    # Auth tests may interact with Playa.Accounts, so we need to set up both repos
     auth_pid = Ecto.Adapters.SQL.Sandbox.start_owner!(Auth.Repo, shared: not tags[:async])
     playa_pid = Ecto.Adapters.SQL.Sandbox.start_owner!(Playa.Repo, shared: not tags[:async])
 

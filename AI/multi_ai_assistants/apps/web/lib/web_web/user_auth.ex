@@ -10,7 +10,6 @@ defmodule WebWeb.UserAuth do
 
   alias Core.Contexts.Accounts
 
-  # 세션 쿠키 기본 설정: 60일 유효, 재방문 시 동일 쿠키 재설정
   @max_age 60 * 60 * 24 * 60
   @remember_me_cookie "_multi_ai_assistants_web_user_remember_me"
   @remember_me_options [sign: true, max_age: @max_age, same_site: "Lax"]
@@ -138,8 +137,6 @@ defmodule WebWeb.UserAuth do
   defp maybe_store_return_to(conn), do: conn
 
   def signed_in_path(_conn), do: ~p"/chat"
-
-  ## LiveView on_mount 훅
 
   @doc """
   LiveView에서 current_user를 소켓에 주입.

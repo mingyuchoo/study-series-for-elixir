@@ -16,7 +16,6 @@ defmodule Playa.Accounts.RolesTest do
       assert role1.id in role_ids
       assert role2.id in role_ids
 
-      # 역할의 사용자가 프리로드되어 있는지 확인
       Enum.each(roles, fn role ->
         assert Ecto.assoc_loaded?(role.users)
       end)
@@ -81,7 +80,6 @@ defmodule Playa.Accounts.RolesTest do
       role_user_fixture(role1.id, user.id)
       role_user_fixture(role2.id, user.id)
 
-      # 기본 역할들 제외
       all_roles = Roles.list()
       user_roles = Roles.list_by_user_id(user.id)
 
@@ -111,7 +109,6 @@ defmodule Playa.Accounts.RolesTest do
 
   describe "get_default/1" do
     test "이름으로 기본 역할을 조회한다" do
-      # 시스템에 이미 존재하는 기본 역할 조회
       role = Roles.get_default("Admin")
 
       assert role.name == "Admin"

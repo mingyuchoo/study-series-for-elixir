@@ -4,7 +4,6 @@ defmodule Cards do
   """
   use Application
 
-  # OTP application callback to run CLI and halt
   def start(_type, _args) do
     main(System.argv())
     System.halt()

@@ -85,18 +85,14 @@ defmodule ElixirBlog.Blog.MarkdownParserTest do
       """
 
       {:ok, html} = MarkdownParser.parse(markdown)
-      # MDEx safe rendering and HtmlSanitizeEx should strip script tags and event handlers
       refute html =~ "<script>"
       refute html =~ "onerror="
-      # javascript: URLs should be blocked by MDEx safe rendering and HtmlSanitizeEx
       refute html =~ ~s(href="javascript:)
     end
 
     test "handles very long markdown without crashing" do
-      # MDEx is generally tolerant, but we ensure parse doesn't crash
       markdown = String.duplicate("[", 1000)
       result = MarkdownParser.parse(markdown)
-      # Should return either ok or error tuple, not crash
       assert match?({:ok, _html}, result) or match?({:error, _errors}, result)
     end
   end
@@ -173,14 +169,12 @@ defmodule ElixirBlog.Blog.MarkdownParserTest do
 
   describe "calculate_reading_time/1" do
     test "calculates reading time for Korean text" do
-      # Approximately 250 Korean characters should be ~1 minute
       korean_text = String.duplicate("한글", 125)
       reading_time = MarkdownParser.calculate_reading_time(korean_text)
       assert reading_time == 1
     end
 
     test "calculates reading time for English text" do
-      # Approximately 250 English words should be ~1 minute
       english_text = String.duplicate("word ", 250)
       reading_time = MarkdownParser.calculate_reading_time(english_text)
       assert reading_time == 1
@@ -214,7 +208,6 @@ defmodule ElixirBlog.Blog.MarkdownParserTest do
       """
 
       reading_time = MarkdownParser.calculate_reading_time(markdown)
-      # Should not count the code block
       assert reading_time < 5
     end
 
@@ -230,7 +223,6 @@ defmodule ElixirBlog.Blog.MarkdownParserTest do
       """
 
       reading_time = MarkdownParser.calculate_reading_time(markdown)
-      # Should not count frontmatter
       assert reading_time <= 1
     end
 

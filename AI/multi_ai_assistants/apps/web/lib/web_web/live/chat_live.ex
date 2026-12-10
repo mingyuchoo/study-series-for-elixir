@@ -9,7 +9,6 @@ defmodule WebWeb.ChatLive do
   import Ecto.Query
 
   @max_upload_entries 5
-  # 10MB
   @max_upload_size 10_000_000
   @accepted_extensions ~w(.txt .md .pdf .png .jpg .jpeg .webp .json .csv .log)
 
@@ -197,7 +196,6 @@ defmodule WebWeb.ChatLive do
           inserted_at: now
         }
 
-        # 영구 저장
         {:ok, _} =
           Conversations.create_message(%{
             role: :user,
@@ -272,8 +270,6 @@ defmodule WebWeb.ChatLive do
           {:error, reason} -> send(liveview_pid, {:stream_error, conversation_id, reason})
         end
       catch
-        # GenServer.call 타임아웃/exit 등으로 Task 가 죽으면 LiveView 가
-        # "실시간 응답 중" 상태에 영구히 머무르므로 명시적으로 오류를 알린다.
         :exit, reason ->
           send(liveview_pid, {:stream_error, conversation_id, {:exit, reason}})
 
@@ -407,7 +403,6 @@ defmodule WebWeb.ChatLive do
   @impl true
   def handle_info({:debate_message_inserted, conversation_id, message}, socket) do
     if current?(socket, conversation_id) do
-      # 그룹 채팅 라운드 카운터: debate_turn 메시지가 모더레이터의 발언자 지명일 때 증가
       new_round =
         if message.visibility == :debate_turn and supervisor_message?(message) do
           socket.assigns.debate_round + 1
@@ -527,9 +522,6 @@ defmodule WebWeb.ChatLive do
     if current?(socket, conversation_id) do
       agent_execution_failed = agent_response_error?(final_response)
 
-      # 그룹 채팅이 활성 상태였다면 :debate_message_inserted 가 이미 메시지를 추가했고
-      # :debate_finished 가 정리를 처리합니다. 여기서는 중복 추가하지 않습니다.
-      # 비그룹채팅 경로(프로필 수집 등)에서만 메시지를 추가합니다.
       already_persisted? =
         socket.assigns.debate_active or last_message_matches?(socket, final_response)
 
@@ -597,8 +589,6 @@ defmodule WebWeb.ChatLive do
 
   defp supervisor_message?(%{agent: %{type: :supervisor}}), do: true
   defp supervisor_message?(_), do: false
-
-  ## 비공개 헬퍼
 
   defp current?(socket, conversation_id) do
     socket.assigns.current_conversation &&
@@ -819,8 +809,6 @@ defmodule WebWeb.ChatLive do
   defp format_bytes(b) when b < 1024, do: "#{b} B"
   defp format_bytes(b) when b < 1_048_576, do: "#{Float.round(b / 1024, 1)} KB"
   defp format_bytes(b), do: "#{Float.round(b / 1_048_576, 1)} MB"
-
-  ## 렌더
 
   @impl true
   def render(assigns) do
@@ -1254,11 +1242,9 @@ defmodule WebWeb.ChatLive do
 
       visibility == :debate_turn and is_map(agent) and
           Map.get(agent, :type) in [:supervisor, "supervisor"] ->
-        # 모더레이터의 메타 메시지
         "chat-bubble-moderator"
 
       visibility == :debate_turn ->
-        # 워커 발언
         "chat-bubble-worker"
 
       true ->
@@ -1361,9 +1347,6 @@ defmodule WebWeb.ChatLive do
     end
   end
 
-  # 비그룹채팅 응답 시 fallback. SupervisorAgent 가 DB 에 저장하는 agent_id 와
-  # 동일한 main_supervisor 를 사용해 라벨/아바타가 일관되게 보이도록 한다.
-  # available_agents 가 stale 하거나 supervisor 가 비활성이면 DB 에서 직접 조회한다.
   defp default_assistant_agent(socket) do
     Enum.find(socket.assigns.available_agents, &(&1.type == :supervisor)) ||
       Agents.get_active_supervisor()

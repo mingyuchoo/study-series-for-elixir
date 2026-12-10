@@ -1,20 +1,8 @@
-# Script for populating the database. You can run it as:
-#
-#     mix run priv/repo/seeds.exs
-#
-# Inside the script, you can read and write to any of your
-# repositories directly:
-#
-#     ElixirBlog.Repo.insert!(%ElixirBlog.SomeSchema{})
-#
-# We recommend using the bang functions (`insert!`, `update!`
-# and so on) as they will fail if something goes wrong.
 
 alias ElixirBlog.Repo
 alias ElixirBlog.Blog
 alias ElixirBlog.Blog.{Post, Tag}
 
-# Helper function to parse frontmatter from Markdown files
 defmodule SeedHelper do
   def parse_markdown_file(file_path) do
     content = File.read!(file_path)
@@ -60,12 +48,10 @@ defmodule SeedHelper do
   end
 end
 
-# Clear existing data
 IO.puts("Clearing existing data...")
 Repo.delete_all(Post)
 Repo.delete_all(Tag)
 
-# Parse and insert Markdown files
 IO.puts("Parsing Markdown files...")
 posts_dir = Path.join(:code.priv_dir(:elixir_blog), "posts")
 
@@ -82,7 +68,6 @@ if File.exists?(posts_dir) do
         IO.puts("  Skipped: Invalid frontmatter")
 
       post_data ->
-        # Create or get tags
         tags =
           Enum.map(post_data.tags, fn tag_name ->
             slug = String.downcase(tag_name) |> String.replace(" ", "-")
@@ -90,7 +75,6 @@ if File.exists?(posts_dir) do
             tag
           end)
 
-        # Create post with associated tags
         {:ok, _post} =
           %Post{}
           |> Post.changeset(Map.drop(post_data, [:tags]))
@@ -102,7 +86,6 @@ if File.exists?(posts_dir) do
   end)
 end
 
-# Generate additional sample posts to reach 50
 IO.puts("\nGenerating additional sample posts...")
 
 sample_topics = [
@@ -138,7 +121,6 @@ needed = max(50 - current_count, 0)
   slug = "#{category}-post-#{i}"
   title = "#{title_base} #{i}부"
 
-  # Create tags
   tags =
     Enum.map(tag_names, fn tag_name ->
       tag_slug = String.downcase(tag_name) |> String.replace(" ", "-")
@@ -146,7 +128,6 @@ needed = max(50 - current_count, 0)
       tag
     end)
 
-  # Create post with generated content and associated tags
   {:ok, _post} =
     %Post{}
     |> Post.changeset(%{

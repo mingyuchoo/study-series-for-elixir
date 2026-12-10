@@ -46,16 +46,13 @@ defmodule Core.Agent.Coordinator do
 
     Logger.info("Coordinator: Supervisor #{supervisor_id} sending task to Worker #{worker_id}")
 
-    # 상호작용 기록 - 작업 위임
     {:ok, interaction} =
       create_interaction(supervisor_id, worker_id, conversation_id, :task_delegation, %{
         user_request: user_request
       })
 
-    # Worker에서 작업 실행
     case WorkerAgent.execute_task(worker_pid, task_attrs) do
       {:ok, result} ->
-        # 상호작용 내용에 결과 추가 (작업 위임 타입 유지)
         add_result_to_interaction(interaction, %{
           status: "completed",
           result: result
@@ -64,7 +61,6 @@ defmodule Core.Agent.Coordinator do
         {:ok, result}
 
       {:error, reason} = error ->
-        # 상호작용 내용에 오류 추가 (작업 위임 타입 유지)
         add_result_to_interaction(interaction, %{
           status: "failed",
           error: inspect(reason)
@@ -98,17 +94,14 @@ defmodule Core.Agent.Coordinator do
       "Coordinator: Supervisor #{supervisor_id} sending streaming task to Worker #{worker_id}"
     )
 
-    # 상호작용 기록 - 작업 위임
     {:ok, interaction} =
       create_interaction(supervisor_id, worker_id, conversation_id, :task_delegation, %{
         user_request: user_request,
         streaming: true
       })
 
-    # Worker에서 스트리밍 작업 실행
     case WorkerAgent.execute_task_stream(worker_pid, task_attrs, stream_callback) do
       {:ok, result} ->
-        # 상호작용 내용에 결과 추가
         add_result_to_interaction(interaction, %{
           status: "completed",
           result: result
@@ -117,7 +110,6 @@ defmodule Core.Agent.Coordinator do
         {:ok, result}
 
       {:error, reason} = error ->
-        # 상호작용 내용에 오류 추가
         add_result_to_interaction(interaction, %{
           status: "failed",
           error: inspect(reason)
@@ -183,8 +175,6 @@ defmodule Core.Agent.Coordinator do
     |> order_by([i], desc: i.inserted_at)
     |> Repo.all()
   end
-
-  # 비공개 함수들
 
   defp create_interaction(
          from_agent_id,

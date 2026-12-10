@@ -5,7 +5,6 @@ defmodule Auth.GuardianTest do
   alias Playa.Accounts
 
   setup do
-    # Create a test user
     {:ok, user} =
       Accounts.register_user(%{
         email: "test#{System.unique_integer()}@example.com",
@@ -120,13 +119,10 @@ defmodule Auth.GuardianTest do
 
   describe "token expiration" do
     test "expired token returns error", %{user: user} do
-      # Create a token with 0 second TTL (immediately expired)
       {:ok, token, _claims} = Guardian.encode_and_sign_with_ttl(user, -10)
 
-      # Wait a moment to ensure token is expired
       Process.sleep(100)
 
-      # Attempting to use expired token should fail
       assert {:error, _reason} = Guardian.resource_from_token(token)
     end
 

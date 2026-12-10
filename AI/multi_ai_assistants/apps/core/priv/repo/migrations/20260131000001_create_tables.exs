@@ -15,7 +15,7 @@ defmodule Core.Repo.Migrations.CreateTables do
       add :id, :binary_id, primary_key: true
       add :role, :string, null: false
       add :content, :text
-      add :tool_calls, :text  # JSON encoded
+      add :tool_calls, :text
       add :tool_call_id, :string
       add :tokens_used, :integer
 
@@ -32,7 +32,7 @@ defmodule Core.Repo.Migrations.CreateTables do
       add :id, :binary_id, primary_key: true
       add :name, :string, null: false
       add :description, :text
-      add :parameters, :text  # JSON encoded
+      add :parameters, :text
       add :enabled, :boolean, default: true
 
       timestamps(type: :utc_datetime)

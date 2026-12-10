@@ -3,7 +3,6 @@ defmodule RepoMonitor.GitFetcher do
   use GenServer
   require Logger
 
-  # 5 seconds in milliseconds
   @fetch_interval 5000
 
   def start_link(repo_path) do
@@ -33,7 +32,6 @@ defmodule RepoMonitor.GitFetcher do
   defp run_fetch(repo_path) do
     Logger.info("Running git fetch in #{repo_path}")
 
-    # Use try/rescue for better error handling in OTP 27
     try do
       case System.cmd("git", ["pull"], cd: repo_path) do
         {result, 0} ->

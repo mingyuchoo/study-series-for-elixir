@@ -72,8 +72,6 @@ defmodule Core.Agent.SkillRegistry do
 
   @skills_dir "config/skills"
 
-  # 클라이언트 API
-
   @doc """
   SkillRegistry를 시작합니다.
   """
@@ -141,8 +139,6 @@ defmodule Core.Agent.SkillRegistry do
     end
   end
 
-  # 서버 콜백
-
   @impl true
   def init(_opts) do
     state = %{
@@ -150,7 +146,6 @@ defmodule Core.Agent.SkillRegistry do
       loaded: false
     }
 
-    # 시작 시 스킬 자동 로드
     send(self(), :load_skills)
 
     {:ok, state}
@@ -204,8 +199,6 @@ defmodule Core.Agent.SkillRegistry do
     {:reply, available, state}
   end
 
-  # 비공개 함수들
-
   defp do_load_all(dir) do
     case File.ls(dir) do
       {:ok, entries} ->
@@ -252,7 +245,6 @@ defmodule Core.Agent.SkillRegistry do
          :ok <- validate_compatibility(frontmatter["compatibility"]) do
       metadata = frontmatter["metadata"] || %{}
 
-      # allowed-tools: 명세에 따라 최상위 필드 우선, metadata 내부는 하위 호환성
       allowed_tools =
         parse_allowed_tools(frontmatter["allowed-tools"]) ||
           parse_allowed_tools(metadata["required-tools"]) ||
@@ -262,9 +254,7 @@ defmodule Core.Agent.SkillRegistry do
         name: frontmatter["name"],
         display_name: metadata["display-name"] || frontmatter["name"],
         description: frontmatter["description"] || "",
-        # 명세 표준: allowed-tools (사전 승인 도구)
         allowed_tools: allowed_tools,
-        # 하위 호환성: required_tools (기존 코드와 호환)
         required_tools: allowed_tools,
         license: frontmatter["license"],
         compatibility: frontmatter["compatibility"],
@@ -280,7 +270,6 @@ defmodule Core.Agent.SkillRegistry do
   end
 
   defp parse_markdown(content) do
-    # CRLF/CR 모두 LF 로 정규화하여 Windows 에서 저장된 SKILL.md 도 파싱 가능하게 한다.
     normalized =
       content
       |> String.replace("\r\n", "\n")
@@ -299,12 +288,6 @@ defmodule Core.Agent.SkillRegistry do
     FrontmatterParser.parse(text)
   end
 
-  # 이름 검증 (Agent Skills 명세)
-  # - 1-64자
-  # - 소문자, 숫자, 하이픈만 허용
-  # - 하이픈으로 시작/끝 불가
-  # - 연속 하이픈 불가
-  # - 디렉토리명과 일치 필수
   defp validate_name(nil, _dir_name), do: {:error, "name is required in frontmatter"}
 
   defp validate_name(name, dir_name) when is_binary(name) do
@@ -337,7 +320,6 @@ defmodule Core.Agent.SkillRegistry do
 
   defp validate_name(_, _), do: {:error, "name must be a string"}
 
-  # 설명 검증 (1-1024자)
   defp validate_description(nil), do: {:error, "description is required in frontmatter"}
 
   defp validate_description(desc) when is_binary(desc) do
@@ -352,7 +334,6 @@ defmodule Core.Agent.SkillRegistry do
 
   defp validate_description(_), do: {:error, "description must be a string"}
 
-  # 호환성 검증 (선택, 최대 500자)
   defp validate_compatibility(nil), do: :ok
 
   defp validate_compatibility(compat) when is_binary(compat) do
@@ -365,7 +346,6 @@ defmodule Core.Agent.SkillRegistry do
 
   defp validate_compatibility(_), do: {:error, "compatibility must be a string"}
 
-  # space-delimited string을 리스트로 파싱 (Agent Skills 명세: allowed-tools)
   defp parse_allowed_tools(nil), do: nil
 
   defp parse_allowed_tools(tools) when is_binary(tools) do

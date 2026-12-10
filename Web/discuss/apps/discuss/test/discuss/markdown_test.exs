@@ -57,7 +57,6 @@ defmodule Discuss.MarkdownTest do
     test "최대 길이를 초과하면 잘라서 반환한다" do
       long_text = String.duplicate("가나다라마바사 ", 50)
       result = Markdown.excerpt(long_text, 20)
-      # 20 + "..."
       assert String.length(result) <= 23
       assert String.ends_with?(result, "...")
     end

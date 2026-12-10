@@ -11,11 +11,9 @@ defmodule Sequence do
     IO.puts("Sequence 애플리케이션이 시작되었습니다.")
     IO.puts("현재 숫자: #{Sequence.Server.next_number()}")
 
-    # 예제로 10을 증가시킴
     Sequence.Server.increment_number(10)
     IO.puts("10 증가 후 숫자: #{Sequence.Server.next_number()}")
 
-    # 사용자 입력 인자가 있는 경우 처리
     case args do
       [increment_str | _] ->
         case Integer.parse(increment_str) do
@@ -31,8 +29,6 @@ defmodule Sequence do
         :ok
     end
 
-    # 애플리케이션이 계속 실행되도록 하기 위해 무한 대기
-    # 실제 사용 시에는 이 부분을 제거하고 필요한 로직을 추가하세요
     Process.sleep(:infinity)
   end
 

@@ -36,7 +36,6 @@ defmodule WordleGameTest do
     end
 
     test "check_word returns correct hints" do
-      # All correct
       assert Game.check_word("hello", "hello") == [
                :correct,
                :correct,
@@ -45,25 +44,16 @@ defmodule WordleGameTest do
                :correct
              ]
 
-      # All absent
       assert Game.check_word("hello", "quirk") == [:absent, :absent, :absent, :absent, :absent]
 
-      # Mixed: 'e' is present but wrong position
       result = Game.check_word("hello", "eagle")
-      # e is in hello but not at position 0
       assert Enum.at(result, 0) == :present
-      # e is already counted
       assert Enum.at(result, 4) == :absent
 
-      # 'l' in correct position
       result = Game.check_word("hello", "jello")
-      # e
       assert Enum.at(result, 1) == :correct
-      # l
       assert Enum.at(result, 2) == :correct
-      # l
       assert Enum.at(result, 3) == :correct
-      # o
       assert Enum.at(result, 4) == :correct
     end
 

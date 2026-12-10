@@ -26,7 +26,6 @@ defmodule Core.Agent.GroupChat do
   alias Core.Schema.Message
 
   @default_max_rounds 6
-  # 모더레이터 프롬프트에 포함할 워커 발언 미리보기 길이
 
   @type worker_entry :: {Core.Schema.Agent.t(), pid()}
 
@@ -122,8 +121,6 @@ defmodule Core.Agent.GroupChat do
     end
   end
 
-  ## 내부 상태/루프
-
   defp init_state(opts) do
     %{
       supervisor: Map.fetch!(opts, :supervisor),
@@ -144,7 +141,6 @@ defmodule Core.Agent.GroupChat do
         {:error, :cancelled}
 
       state.round >= state.max_rounds ->
-        # 강제 종료: 모더레이터에게 final만 산출하도록 지시
         force_finalize(state)
 
       true ->
@@ -296,7 +292,6 @@ defmodule Core.Agent.GroupChat do
   end
 
   defp handle_worker_turn({:error, reason, state}, worker_agent) do
-    # 워커가 실패해도 토론을 강제 종료해 부분 답변이라도 반환
     Logger.warning("Worker #{worker_agent.name} failed: #{inspect(reason)}; finalizing")
 
     state =
@@ -340,7 +335,6 @@ defmodule Core.Agent.GroupChat do
           finalize(state, answer, reasoning)
 
         _ ->
-          # 모더레이터도 실패 → transcript의 마지막 워커 발언을 최종 답변으로 사용
           fallback = fallback_final_answer(state)
           finalize(state, fallback, "fallback: 모더레이터 응답 실패")
       end
@@ -371,8 +365,6 @@ defmodule Core.Agent.GroupChat do
     }
   end
 
-  ## 모더레이터 호출
-
   defp call_moderator(state, opts) do
     force_final? = Keyword.get(opts, :force_final, false)
 
@@ -381,11 +373,6 @@ defmodule Core.Agent.GroupChat do
       %{role: "user", content: moderator_user_payload(state, force_final?)}
     ]
 
-    # `model:` 옵션은 일부러 생략합니다. AzureOpenAI 클라이언트는 옵션이 없으면
-    # 애플리케이션 설정의 AZURE_OPENAI_DEPLOYMENT 값을 deployment 이름으로 사용합니다.
-    # supervisor.model(예: "gpt-5-mini")을 그대로 넘기면 동일한 이름의
-    # Azure deployment가 없는 환경에서 404 DeploymentNotFound가 발생합니다.
-    # 워커도 ReactEngine을 통해 동일한 폴백 경로를 사용하므로 여기도 일관되게 맞춥니다.
     try do
       case AzureOpenAI.chat_completion(messages,
              temperature: state.supervisor.temperature || 1.0,
@@ -504,8 +491,6 @@ defmodule Core.Agent.GroupChat do
     """
   end
 
-  ## 워커 턴 실행
-
   defp announce_moderator_pick(state, worker_agent, instruction, reasoning) do
     body = """
     🎯 **#{worker_agent.display_name || worker_agent.name}**에게 발언권을 드립니다.
@@ -586,9 +571,6 @@ defmodule Core.Agent.GroupChat do
 
     case result do
       {:ok, output} ->
-        # ReAct can stream text in an earlier model turn before a tool call, while
-        # its return value contains only the last model turn. Keep text already
-        # shown to the user when replacing the stream with a persisted message.
         output = complete_streamed_output(partial_output, output)
 
         {:ok, message} =
@@ -719,8 +701,6 @@ defmodule Core.Agent.GroupChat do
     end
   end
 
-  ## 메시지 영속화
-
   defp persist_message(state, attrs) do
     base = %{
       conversation_id: state.conversation_id,
@@ -756,8 +736,6 @@ defmodule Core.Agent.GroupChat do
         {:ok, Repo.preload(message, :agent)}
     end
   end
-
-  ## 보조
 
   defp find_worker(state, name) when is_binary(name) do
     Enum.find(state.workers, fn {agent, _pid} -> agent.name == name end)

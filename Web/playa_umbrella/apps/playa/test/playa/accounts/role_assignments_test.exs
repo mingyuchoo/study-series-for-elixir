@@ -74,7 +74,6 @@ defmodule Playa.Accounts.RoleAssignmentsTest do
     end
 
     test "모든 역할을 가진 사용자는 빈 목록을 반환할 수 있다" do
-      # 새로운 역할만 생성
       role1 = role_fixture()
       role2 = role_fixture()
       user = user_fixture()
@@ -82,7 +81,6 @@ defmodule Playa.Accounts.RoleAssignmentsTest do
       role_user_fixture(role1.id, user.id)
       role_user_fixture(role2.id, user.id)
 
-      # 기본 역할 제외한 새로 만든 역할들만 확인
       unassigned = RoleAssignments.list_unassigned_roles(user.id)
       assert Enum.all?(unassigned, fn r -> r.id not in [role1.id, role2.id] end)
     end
@@ -156,7 +154,6 @@ defmodule Playa.Accounts.RoleAssignmentsTest do
 
       {:ok, _role_user} = RoleAssignments.create(attrs)
 
-      # 중복 생성 시도는 데이터베이스 제약 위반으로 실패
       assert_raise Ecto.ConstraintError, fn ->
         RoleAssignments.create(attrs)
       end

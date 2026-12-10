@@ -181,7 +181,6 @@ defmodule DiscussAuth.AccountsTest do
     test "이미 인증된 사용자에게는 에러를 반환한다" do
       user = user_fixture()
 
-      # 직접 confirmed_at 설정
       user
       |> Ecto.Changeset.change(confirmed_at: DateTime.utc_now() |> DateTime.truncate(:second))
       |> Discuss.Repo.update!()

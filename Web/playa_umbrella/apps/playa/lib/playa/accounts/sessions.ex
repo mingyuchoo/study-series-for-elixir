@@ -9,8 +9,6 @@ defmodule Playa.Accounts.Sessions do
   alias Playa.Repo
   alias Playa.Accounts.{User, UserToken, UserNotifier}
 
-  ## Session
-
   @doc """
   세션 토큰 생성
   """
@@ -35,8 +33,6 @@ defmodule Playa.Accounts.Sessions do
     Repo.delete_all(UserToken.by_token_and_context_query(token, "session"))
     :ok
   end
-
-  ## Email Confirmation
 
   @doc """
   이메일 확인 지시사항 전송
@@ -70,8 +66,6 @@ defmodule Playa.Accounts.Sessions do
     |> Ecto.Multi.update(:user, User.confirm_changeset(user))
     |> Ecto.Multi.delete_all(:tokens, UserToken.by_user_and_contexts_query(user, ["confirm"]))
   end
-
-  ## Email Update
 
   @doc """
   이메일 업데이트 지시사항 전송
@@ -110,8 +104,6 @@ defmodule Playa.Accounts.Sessions do
     |> Ecto.Multi.delete_all(:tokens, UserToken.by_user_and_contexts_query(user, [context]))
   end
 
-  ## Password Reset
-
   @doc """
   비밀번호 재설정 지시사항 전송
   """
@@ -147,8 +139,6 @@ defmodule Playa.Accounts.Sessions do
       {:error, :user, changeset, _} -> {:error, changeset}
     end
   end
-
-  ## Password Change
 
   @doc """
   비밀번호 변경 changeset 반환

@@ -4,8 +4,6 @@ defmodule Duper.ResultStorage do
 
   @me __MODULE__
 
-  # API
-
   def start_link(_) do
     GenServer.start_link(__MODULE__, :no_args, name: @me)
   end
@@ -17,8 +15,6 @@ defmodule Duper.ResultStorage do
   def find_duplicates() do
     GenServer.call(@me, :find_duplicates)
   end
-
-  # Server
 
   def init(:no_args) do
     {:ok, %{}}

@@ -5,9 +5,6 @@ alias Core.Contexts.Mcps
 alias Core.Agent.ConfigLoader
 alias Core.Schema.{Tool, User}
 
-# ------------------------------------------------------------------
-# 1) 초기 관리자 계정 생성 (ADMIN_EMAIL / ADMIN_PASSWORD 환경변수 사용)
-# ------------------------------------------------------------------
 admin_email = System.get_env("ADMIN_EMAIL") || "admin@example.com"
 admin_password = System.get_env("ADMIN_PASSWORD") || "Admin123!"
 
@@ -29,9 +26,6 @@ case Repo.get_by(User, email: String.downcase(admin_email)) do
     IO.puts("· 관리자 계정 존재: #{admin_email}")
 end
 
-# ------------------------------------------------------------------
-# 2) 기본 에이전트 (config/agents/*.md → DB)
-# ------------------------------------------------------------------
 agents_dir =
   [
     Path.expand("../../../../../config/agents", __DIR__),
@@ -52,9 +46,6 @@ else
   IO.puts("· 에이전트 시드 디렉토리를 찾지 못해 건너뜁니다.")
 end
 
-# ------------------------------------------------------------------
-# 3) 기본 도구 레지스트리 (실행 모듈/정의 → DB, 이름 기준 upsert)
-# ------------------------------------------------------------------
 tools = [
   {"get_current_time", Core.Agent.Tools.DateTime},
   {"search_web", Core.Agent.Tools.WebSearch},
@@ -96,15 +87,9 @@ Enum.each(tools, fn {name, module} ->
   end
 end)
 
-# ------------------------------------------------------------------
-# 4) 기본 라우팅 규칙
-# ------------------------------------------------------------------
 {inserted_count, _} = RoutingRules.seed_defaults()
 IO.puts("✓ 라우팅 규칙 시드: #{inserted_count}개")
 
-# ------------------------------------------------------------------
-# 5) 기본 MCP 서버 (.mcp.json → DB, 이름 기준 upsert)
-# ------------------------------------------------------------------
 mcp_json_path =
   [
     Path.expand("../../../../../.mcp.json", __DIR__),

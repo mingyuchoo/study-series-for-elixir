@@ -7,8 +7,6 @@ defmodule Productivity.Repo.Migrations.CreateItems do
       add :description, :string, null: true
       add :status, :string
 
-      # Note: Cross-schema foreign key constraint removed for Umbrella app compatibility
-      # User validation is handled at the application level in the Item changeset
       add :user_id, :integer, null: true
       add :list_id, references(:lists, on_delete: :delete_all)
 

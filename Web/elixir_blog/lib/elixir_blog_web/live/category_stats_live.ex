@@ -6,10 +6,8 @@ defmodule ElixirBlogWeb.CategoryStatsLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    # Load all tags with post counts (alphabetically sorted)
     categories = Blog.list_tags_with_post_counts(sort: :alphabetical)
 
-    # Load popular posts for top section
     popular_posts = Blog.list_popular_posts(limit: 10)
 
     {:ok,

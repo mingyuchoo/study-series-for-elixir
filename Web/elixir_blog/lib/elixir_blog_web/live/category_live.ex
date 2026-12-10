@@ -15,10 +15,8 @@ defmodule ElixirBlogWeb.CategoryLive do
          |> redirect(to: ~p"/")}
 
       tag ->
-        # Load posts filtered by this category
         filtered_posts = Blog.list_posts_by_category(slug, limit: 50)
 
-        # Load all tags for sidebar
         all_tags = Blog.list_tags()
 
         {:ok,

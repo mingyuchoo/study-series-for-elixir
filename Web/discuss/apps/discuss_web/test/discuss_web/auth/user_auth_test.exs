@@ -64,7 +64,6 @@ defmodule DiscussWeb.UserAuthTest do
     end
 
     test "GET 요청은 return_to를 저장한다", %{conn: conn} do
-      # 인증 없이 보호된 경로에 GET 요청을 보내면 return_to가 저장된다
       conn = get(conn, ~p"/topics")
       assert redirected_to(conn) == ~p"/users/log_in"
       assert get_session(conn, :user_return_to) == "/topics"

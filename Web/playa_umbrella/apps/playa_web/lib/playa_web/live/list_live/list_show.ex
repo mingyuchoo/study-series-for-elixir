@@ -53,9 +53,6 @@ defmodule PlayaWeb.ListLive.ListShow do
   def handle_event("delete:list_delete", %{"list_id" => list_id}, socket) do
     {:ok, list} = Works.get_list!(list_id) |> Works.delete_list()
     ActivityLog.log(socket.assigns.scope, list, %{action: "delete:list_delete"})
-    # NOTE:
-    # 상세 화면에서 데이터를 삭제하면 현재 화면에서는 보여줄 데이터가 없어서
-    # 목록 화면으로 이동시켜야 함
     {:noreply, redirect(socket, to: "/works/lists")}
   end
 

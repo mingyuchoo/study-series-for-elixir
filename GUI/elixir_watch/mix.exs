@@ -12,7 +12,6 @@ defmodule ElixirWatch.MixProject do
     ]
   end
 
-  # Run "mix help compile.app" to learn about applications.
   def application do
     [
       mod: {ElixirWatch, []},
@@ -20,7 +19,6 @@ defmodule ElixirWatch.MixProject do
     ]
   end
 
-  # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
       {:scenic, "~> 0.11.0"},

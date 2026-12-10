@@ -67,7 +67,6 @@ defmodule Core.Agent.MemoryManagerTest do
     end
 
     test "동일한 키로 저장 시 기존 메모리를 업데이트한다 (upsert)", %{agent: agent} do
-      # 첫 번째 저장
       {:ok, first} =
         MemoryManager.store(
           agent.id,
@@ -76,7 +75,6 @@ defmodule Core.Agent.MemoryManagerTest do
           %{version: 1}
         )
 
-      # 같은 키로 다시 저장
       {:ok, second} =
         MemoryManager.store(
           agent.id,
@@ -85,11 +83,9 @@ defmodule Core.Agent.MemoryManagerTest do
           %{version: 2}
         )
 
-      # 동일한 레코드가 업데이트됨
       assert first.id == second.id
       assert second.value == %{version: 2}
 
-      # DB에 하나의 레코드만 존재
       memories = MemoryManager.retrieve(agent.id, :learned_pattern, key: "pattern_key")
       assert length(memories) == 1
     end
@@ -170,15 +166,12 @@ defmodule Core.Agent.MemoryManagerTest do
     end
 
     test "만료된 메모리를 필터링한다", %{agent: agent} do
-      # 이미 만료된 메모리
       past = DateTime.add(DateTime.utc_now(), -3600, :second)
       {:ok, _} = MemoryManager.store(agent.id, :learned_pattern, "expired", %{}, expires_at: past)
 
-      # 아직 만료되지 않은 메모리
       future = DateTime.add(DateTime.utc_now(), 3600, :second)
       {:ok, _} = MemoryManager.store(agent.id, :learned_pattern, "valid", %{}, expires_at: future)
 
-      # 만료 시간이 없는 메모리
       {:ok, _} = MemoryManager.store(agent.id, :learned_pattern, "no_expiry", %{})
 
       memories = MemoryManager.retrieve(agent.id, :learned_pattern)
@@ -225,7 +218,6 @@ defmodule Core.Agent.MemoryManagerTest do
       assert {:ok, deleted} = MemoryManager.delete(agent.id, :learned_pattern, "to_delete")
       assert deleted.id == memory.id
 
-      # 삭제 확인
       memories = MemoryManager.retrieve(agent.id, :learned_pattern, key: "to_delete")
       assert Enum.empty?(memories)
     end
@@ -238,7 +230,6 @@ defmodule Core.Agent.MemoryManagerTest do
 
   describe "export_to_markdown/1" do
     setup %{agent: agent} do
-      # 테스트용 메모리 저장
       {:ok, _} =
         MemoryManager.store(agent.id, :learned_pattern, "pattern1", %{rule: "test"},
           relevance_score: 0.8
@@ -247,7 +238,6 @@ defmodule Core.Agent.MemoryManagerTest do
       {:ok, _} = MemoryManager.store(agent.id, :project_context, "context1", %{name: "project"})
 
       on_exit(fn ->
-        # 테스트 후 생성된 파일 정리
         File.rm_rf!("data/memories/#{agent.name}")
       end)
 
@@ -306,7 +296,6 @@ defmodule Core.Agent.MemoryManagerTest do
 
       assert {:ok, _results} = MemoryManager.import_from_markdown(agent.id, file_path)
 
-      # 가져온 메모리 확인
       patterns = MemoryManager.retrieve(agent.id, :learned_pattern)
       contexts = MemoryManager.retrieve(agent.id, :project_context)
 

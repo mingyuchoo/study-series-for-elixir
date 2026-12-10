@@ -117,7 +117,6 @@ defmodule Core.Agent.MemoryManager do
       expires_at: Keyword.get(opts, :expires_at)
     }
 
-    # Upsert: 존재하면 업데이트, 없으면 삽입
     case get_memory(agent_id, memory_type, key, Keyword.get(opts, :user_id)) do
       nil ->
         %AgentMemory{}
@@ -193,7 +192,6 @@ defmodule Core.Agent.MemoryManager do
         query
       end
 
-    # 만료된 메모리 필터링
     query = from(m in query, where: is_nil(m.expires_at) or m.expires_at > ^DateTime.utc_now())
 
     Repo.all(query)
@@ -277,8 +275,6 @@ defmodule Core.Agent.MemoryManager do
       {:error, :agent_not_found}
     end
   end
-
-  # 비공개 함수들
 
   defp get_memory(agent_id, memory_type, key, user_id \\ nil) do
     query =
@@ -370,8 +366,6 @@ defmodule Core.Agent.MemoryManager do
   defp format_value(value), do: inspect(value)
 
   defp parse_and_import_markdown(agent_id, content) do
-    # 간단한 파서: 섹션을 추출하고 메모리 생성
-    # 기본 구현 - 추후 개선 가능
 
     sections = %{
       "Conversation Summaries" => :conversation_summary,
@@ -403,11 +397,9 @@ defmodule Core.Agent.MemoryManager do
   end
 
   defp parse_section_entries(agent_id, memory_type, section_content) do
-    # ### 헤더로 항목 추출
     entries = Regex.scan(~r/### (.+?)\n\n(.*?)(?=\n### |\z)/s, section_content)
 
     Enum.flat_map(entries, fn [_, key, value_text] ->
-      # 간단한 값 파싱 - 일단 텍스트로 저장
       value = %{content: String.trim(value_text)}
 
       case store(agent_id, memory_type, String.trim(key), value) do

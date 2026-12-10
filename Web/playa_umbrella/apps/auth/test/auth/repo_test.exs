@@ -32,7 +32,6 @@ defmodule Auth.RepoTest do
     end
 
     test "데이터베이스 연결이 활성화되어 있다" do
-      # 간단한 쿼리로 연결 확인
       result = Repo.query("SELECT 1 as value")
       assert {:ok, %Postgrex.Result{}} = result
     end
@@ -40,7 +39,6 @@ defmodule Auth.RepoTest do
 
   describe "기본 CRUD 작업" do
     setup do
-      # 테스트용 사용자 생성
       changeset =
         %User{}
         |> User.registration_changeset(%{
@@ -53,7 +51,6 @@ defmodule Auth.RepoTest do
     end
 
     test "all/1로 모든 레코드를 조회할 수 있다" do
-      # Playa.Repo를 통해 생성된 사용자가 있는지 확인
       users = Playa.Repo.all(User)
       assert users != []
     end
@@ -86,7 +83,6 @@ defmodule Auth.RepoTest do
       {:ok, deleted_user} = Playa.Repo.delete(user)
       assert deleted_user.id == user.id
 
-      # 삭제된 사용자를 조회하면 nil이 반환됨
       assert Playa.Repo.get(User, user.id) == nil
     end
   end
@@ -110,7 +106,6 @@ defmodule Auth.RepoTest do
     end
 
     test "transaction이 실패하면 롤백된다" do
-      # 트랜잭션 전 사용자 수 확인
       initial_count = Playa.Repo.aggregate(User, :count)
 
       result =
@@ -124,13 +119,11 @@ defmodule Auth.RepoTest do
 
           {:ok, _user} = Playa.Repo.insert(changeset)
 
-          # 의도적으로 롤백
           Playa.Repo.rollback(:test_rollback)
         end)
 
       assert {:error, :test_rollback} = result
 
-      # 롤백 후 사용자 수가 변하지 않았는지 확인
       final_count = Playa.Repo.aggregate(User, :count)
       assert final_count == initial_count
     end
@@ -138,7 +131,6 @@ defmodule Auth.RepoTest do
 
   describe "쿼리 (queries)" do
     setup do
-      # 여러 테스트 사용자 생성
       users =
         for i <- 1..3 do
           changeset =
@@ -175,8 +167,6 @@ defmodule Auth.RepoTest do
 
   describe "preload" do
     test "preload/2를 사용하여 연관 데이터를 로드할 수 있다" do
-      # User 스키마에 preload 가능한 연관 관계가 있다면 테스트
-      # 현재는 기본 동작만 확인
       changeset =
         %User{}
         |> User.registration_changeset(%{
@@ -186,7 +176,6 @@ defmodule Auth.RepoTest do
 
       {:ok, user} = Playa.Repo.insert(changeset)
 
-      # preload 함수 자체가 동작하는지 확인
       loaded_user = Playa.Repo.preload(user, [])
       assert loaded_user.id == user.id
     end
@@ -194,8 +183,6 @@ defmodule Auth.RepoTest do
 
   describe "sandbox 모드" do
     test "테스트 환경에서 sandbox 모드가 활성화되어 있다" do
-      # DataCase에서 sandbox를 설정하므로, 테스트가 격리되어 실행됨
-      # 이는 다른 테스트의 데이터가 보이지 않음을 의미
 
       changeset =
         %User{}
@@ -206,7 +193,6 @@ defmodule Auth.RepoTest do
 
       {:ok, _user} = Playa.Repo.insert(changeset)
 
-      # 삽입 후 해당 사용자를 찾을 수 있어야 함
       users = Playa.Repo.all(User)
       assert users != []
     end
@@ -218,7 +204,6 @@ defmodule Auth.RepoTest do
 
       assert is_list(config)
       assert config[:otp_app] == :auth
-      # adapter는 __adapter__/0로 확인 가능
       assert Repo.__adapter__() == Ecto.Adapters.Postgres
     end
   end

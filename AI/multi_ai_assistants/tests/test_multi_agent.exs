@@ -1,7 +1,5 @@
 #!/usr/bin/env elixir
 
-# Multi-Agent 시스템 통합 테스트 스크립트
-
 alias Core.Repo
 alias Core.Schema.{Conversation, Agent}
 alias Core.Contexts.Agents
@@ -9,7 +7,6 @@ alias Core.Agent.{Supervisor, SupervisorAgent}
 
 IO.puts("=== Multi-Agent 시스템 통합 테스트 ===\n")
 
-# 1. 에이전트 설정 확인
 IO.puts("1. 에이전트 설정 확인...")
 
 supervisors = Agents.list_supervisors()
@@ -33,7 +30,6 @@ end
 
 IO.puts("")
 
-# 2. 대화 생성
 IO.puts("2. 테스트 대화 생성...")
 
 supervisor = hd(supervisors)
@@ -50,7 +46,6 @@ IO.puts("  ✓ 대화 생성: #{conversation.id}")
 IO.puts("  ✓ Supervisor: #{supervisor.name}")
 IO.puts("")
 
-# 3. SupervisorAgent 시작
 IO.puts("3. SupervisorAgent 시작...")
 
 case Supervisor.start_supervisor_agent(supervisor.id, conversation.id) do
@@ -67,7 +62,6 @@ end
 
 IO.puts("")
 
-# 4. 계산 요청 테스트
 IO.puts("4. 계산 요청 테스트...")
 
 test_request = "2 + 2를 계산해줘"
@@ -83,7 +77,6 @@ end
 
 IO.puts("")
 
-# 5. 일반 요청 테스트
 IO.puts("5. 일반 요청 테스트...")
 
 test_request = "안녕하세요"
@@ -99,7 +92,6 @@ end
 
 IO.puts("")
 
-# 6. 작업 기록 확인
 IO.puts("6. 작업 기록 확인...")
 
 tasks = Core.Agent.Coordinator.list_tasks(conversation.id)
@@ -116,7 +108,6 @@ end)
 
 IO.puts("")
 
-# 7. 에이전트 간 상호작용 확인
 IO.puts("7. 에이전트 간 상호작용 확인...")
 
 interactions = Core.Agent.Coordinator.list_interactions(conversation.id)

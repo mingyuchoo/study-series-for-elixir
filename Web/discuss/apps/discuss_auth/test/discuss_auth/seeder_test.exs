@@ -69,7 +69,6 @@ defmodule DiscussAuth.SeederTest do
       auth_user = Repo.get_by(AuthUser, email: @admin_email)
       admin_before = Admin.get_user_by_auth_user_id(auth_user.id)
 
-      # 두 번째 실행
       DiscussAuth.Seeder.run()
       admin_after = Admin.get_user_by_auth_user_id(auth_user.id)
 

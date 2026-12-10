@@ -13,10 +13,8 @@ defmodule Playa.Accounts.UsersTest do
       role = role_fixture()
       user1 = user_fixture()
       user2 = user_fixture()
-      # 이 사용자는 해당 역할이 없음
       user3 = user_fixture()
 
-      # user1과 user2에게 역할 할당
       role_user_fixture(role.id, user1.id)
       role_user_fixture(role.id, user2.id)
 
@@ -45,7 +43,6 @@ defmodule Playa.Accounts.UsersTest do
       users = Users.list_by_role_id(role.id)
       user_ids = Enum.map(users, & &1.id)
 
-      # ID가 작은 것부터 정렬되어야 함
       assert user_ids == Enum.sort(user_ids)
     end
   end
@@ -175,7 +172,6 @@ defmodule Playa.Accounts.UsersTest do
       user = user_fixture()
       changeset = Users.change_registration(user, %{password: "new password"})
 
-      # hash_password: false이므로 hashed_password 변경이 없어야 함
       assert changeset.changes.password == "new password"
       refute Map.has_key?(changeset.changes, :hashed_password)
     end
@@ -184,11 +180,8 @@ defmodule Playa.Accounts.UsersTest do
       user1 = user_fixture()
       user2 = user_fixture()
 
-      # user2가 user1과 동일한 이메일로 변경하려고 시도
-      # validate_email: false이므로 uniqueness 검증이 수행되지 않아야 함
       changeset = Users.change_registration(user2, %{email: user1.email})
 
-      # uniqueness 에러가 없어야 함
       uniqueness_errors =
         Enum.filter(changeset.errors[:email] || [], fn {_msg, opts} ->
           Keyword.get(opts, :validation) == :unique
@@ -202,11 +195,9 @@ defmodule Playa.Accounts.UsersTest do
       user = user_fixture()
       role_user_fixture(role.id, user.id)
 
-      # 역할이 없는 user를 가져온 후
       user_without_roles = Repo.get!(User, user.id)
       refute Ecto.assoc_loaded?(user_without_roles.roles)
 
-      # change_registration은 역할을 프리로드해야 함
       changeset = Users.change_registration(user_without_roles)
       assert Ecto.assoc_loaded?(changeset.data.roles)
     end
@@ -233,11 +224,8 @@ defmodule Playa.Accounts.UsersTest do
       user1 = user_fixture()
       user2 = user_fixture()
 
-      # user2가 user1과 동일한 이메일로 변경하려고 시도
-      # validate_email: false이므로 uniqueness 검증이 수행되지 않아야 함
       changeset = Users.change_email(user2, %{email: user1.email})
 
-      # uniqueness 에러가 없어야 함
       uniqueness_errors =
         Enum.filter(changeset.errors[:email] || [], fn {_msg, opts} ->
           Keyword.get(opts, :validation) == :unique
@@ -300,7 +288,6 @@ defmodule Playa.Accounts.UsersTest do
       changeset1 = Users.change(user, %{email: "test@example.com"})
       changeset2 = Users.change_registration(user, %{email: "test@example.com"})
 
-      # 같은 changeset 타입이어야 함
       assert changeset1.__struct__ == changeset2.__struct__
     end
   end
@@ -312,12 +299,10 @@ defmodule Playa.Accounts.UsersTest do
     end
 
     test "Admin 역할이 있는 사용자는 true를 반환한다" do
-      # 기존 Admin 역할을 조회하거나 새로 생성
       admin_role = Accounts.get_default_role("Admin") || role_fixture(%{name: "Admin"})
       user = user_fixture()
       role_user_fixture(admin_role.id, user.id)
 
-      # 역할을 프리로드하여 다시 가져오기
       user_with_roles = Users.get!(user.id)
       assert Users.admin?(user_with_roles)
     end
@@ -335,7 +320,6 @@ defmodule Playa.Accounts.UsersTest do
       user = Repo.get!(User, user_fixture().id)
       refute Ecto.assoc_loaded?(user.roles)
 
-      # 역할이 프리로드되지 않았지만 함수는 작동해야 함
       assert_raise Protocol.UndefinedError, fn ->
         Users.admin?(user)
       end
@@ -391,7 +375,6 @@ defmodule Playa.Accounts.UsersTest do
 
       assert length(users) >= 2
 
-      # 모든 사용자의 역할이 프리로드되어 있는지 확인
       Enum.each(users, fn user ->
         assert Ecto.assoc_loaded?(user.roles)
       end)

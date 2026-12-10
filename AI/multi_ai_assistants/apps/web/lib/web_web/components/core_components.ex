@@ -270,7 +270,6 @@ defmodule WebWeb.CoreComponents do
     """
   end
 
-  # 기타 모든 인풋(text, datetime-local, url, password 등)은 여기서 처리됩니다...
   def input(assigns) do
     ~H"""
     <div class="fieldset mb-2">
@@ -293,7 +292,6 @@ defmodule WebWeb.CoreComponents do
     """
   end
 
-  # 인풋에서 폼 오류를 생성하는 데 사용하는 헬퍼
   defp error(assigns) do
     ~H"""
     <div class="label">
@@ -448,8 +446,6 @@ defmodule WebWeb.CoreComponents do
     """
   end
 
-  ## JS 명령어
-
   def show(js \\ %JS{}, selector) do
     JS.show(js,
       to: selector,
@@ -475,14 +471,6 @@ defmodule WebWeb.CoreComponents do
   gettext을 사용하여 오류 메시지를 번역합니다.
   """
   def translate_error({msg, opts}) do
-    # 아래 코드의 주석을 해제하고 조정하여 gettext을 사용해
-    # 오류 메시지를 번역할 수 있습니다:
-
-    # if count = opts[:count] do
-    #   Gettext.dngettext(WebWeb.Gettext, "errors", msg, msg, count, opts)
-    # else
-    #   Gettext.dgettext(WebWeb.Gettext, "errors", msg, opts)
-    # end
 
     Enum.reduce(opts, msg, fn {key, value}, acc ->
       String.replace(acc, "%{#{key}}", fn _ -> to_string(value) end)

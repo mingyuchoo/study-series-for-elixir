@@ -6,7 +6,6 @@ defmodule Playa.Accounts.UserNotifier do
 
   alias Playa.Mailer
 
-  # Delivers the email using the application mailer.
   defp deliver(recipient, subject, body) do
     email =
       new()

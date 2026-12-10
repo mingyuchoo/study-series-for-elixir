@@ -4,10 +4,8 @@ defmodule ElixirWatch do
   """
 
   def start(_type, _args) do
-    # load the viewport configuration from config
     main_viewport_config = Application.get_env(:elixir_watch, :viewport)
 
-    # start the application with the viewport
     children = [
       {Scenic, [main_viewport_config]},
       ElixirWatch.PubSub.Supervisor

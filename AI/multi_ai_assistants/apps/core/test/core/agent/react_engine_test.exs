@@ -3,26 +3,18 @@ defmodule Core.Agent.ReactEngineTest do
 
   alias Core.Agent.ReactEngine
 
-  # ReactEngine은 외부 API (AzureOpenAI, ToolRegistry)에 의존하므로
-  # 실제 API 호출 없이 순수 함수 부분만 테스트합니다.
-  # 통합 테스트는 별도로 작성해야 합니다.
-
   describe "run/3 기본 구조" do
     @tag :skip
     test "시스템 프롬프트가 메시지 앞에 추가된다" do
-      # 이 테스트는 실제 API 호출이 필요하므로 skip
-      # Mocking 라이브러리 (Mox 등)를 사용하여 확장 가능
     end
 
     @tag :skip
     test "max_iterations에 도달하면 에러를 반환한다" do
-      # API mock 필요
     end
   end
 
   describe "메시지 타입 정의" do
     test "message 타입 구조가 올바르다" do
-      # ReactEngine의 @type message 정의 확인
       message = %{
         role: "assistant",
         content: "Hello",
@@ -56,11 +48,7 @@ defmodule Core.Agent.ReactEngineTest do
 
   describe "옵션 처리" do
     test "기본 max_iterations는 10이다" do
-      # ReactEngine.run/3 함수의 기본값 확인
-      # 실제로 호출하지 않고 문서화된 동작을 테스트
 
-      # 이 테스트는 모듈 문서에서 확인된 기본값을 검증
-      # 실제 실행을 위해서는 mock이 필요
       assert true
     end
   end
@@ -91,7 +79,6 @@ defmodule Core.Agent.ReactEngineIntegrationTest do
           assert is_binary(response)
 
         {:error, reason} ->
-          # API 키가 없거나 네트워크 문제일 수 있음
           IO.puts("Integration test skipped: #{inspect(reason)}")
       end
     end
@@ -119,12 +106,10 @@ defmodule Core.Agent.ReactEngineIntegrationTest do
       case result do
         {:ok, response, final_messages} ->
           assert is_binary(response)
-          # 도구가 호출되었는지 확인
           tool_messages = Enum.filter(final_messages, fn m -> m.role == "tool" end)
           assert is_list(tool_messages)
 
         {:error, _reason} ->
-          # API 문제로 실패할 수 있음
           :ok
       end
     end

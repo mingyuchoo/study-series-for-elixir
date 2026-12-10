@@ -23,7 +23,6 @@ defmodule DiscussAuth.Seeder do
     if auth_user, do: ensure_admin_profile(auth_user)
   end
 
-  # accounts_users 레코드를 생성하거나 기존 레코드를 반환한다.
   defp upsert_auth_user do
     changeset =
       %AuthUser{}
@@ -38,7 +37,6 @@ defmodule DiscussAuth.Seeder do
 
     case Repo.insert(changeset, on_conflict: :nothing, conflict_target: [:email]) do
       {:ok, %AuthUser{id: nil}} ->
-        # 이미 존재함 — 기존 레코드 반환
         Repo.get_by(AuthUser, email: @admin_email)
 
       {:ok, auth_user} ->
@@ -50,7 +48,6 @@ defmodule DiscussAuth.Seeder do
     end
   end
 
-  # users 테이블에 admin 프로필이 없으면 생성한다.
   defp ensure_admin_profile(auth_user) do
     unless Repo.get_by(Admin.User, auth_user_id: auth_user.id) do
       case Admin.create_user(%{

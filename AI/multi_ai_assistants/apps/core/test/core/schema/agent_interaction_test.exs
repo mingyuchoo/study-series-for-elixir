@@ -36,7 +36,6 @@ defmodule Core.Schema.AgentInteractionTest do
       worker: worker,
       conversation: conversation
     } do
-      # conversation_id 누락
       changeset =
         AgentInteraction.changeset(%AgentInteraction{}, %{
           from_agent_id: supervisor.id,
@@ -47,7 +46,6 @@ defmodule Core.Schema.AgentInteractionTest do
       refute changeset.valid?
       assert errors_on(changeset)[:conversation_id]
 
-      # from_agent_id 누락
       changeset =
         AgentInteraction.changeset(%AgentInteraction{}, %{
           conversation_id: conversation.id,
@@ -58,7 +56,6 @@ defmodule Core.Schema.AgentInteractionTest do
       refute changeset.valid?
       assert errors_on(changeset)[:from_agent_id]
 
-      # to_agent_id 누락
       changeset =
         AgentInteraction.changeset(%AgentInteraction{}, %{
           conversation_id: conversation.id,
@@ -69,7 +66,6 @@ defmodule Core.Schema.AgentInteractionTest do
       refute changeset.valid?
       assert errors_on(changeset)[:to_agent_id]
 
-      # interaction_type 누락
       changeset =
         AgentInteraction.changeset(%AgentInteraction{}, %{
           conversation_id: conversation.id,
@@ -132,7 +128,6 @@ defmodule Core.Schema.AgentInteractionTest do
         from_agent_id: supervisor.id,
         to_agent_id: worker.id,
         interaction_type: :task_delegation
-        # message_content 없음
       }
 
       changeset = AgentInteraction.changeset(%AgentInteraction{}, attrs)
@@ -197,7 +192,6 @@ defmodule Core.Schema.AgentInteractionTest do
       worker: worker,
       conversation: conversation
     } do
-      # AgentInteraction은 insert-only 모델 (updated_at: false)
       attrs = %{
         conversation_id: conversation.id,
         from_agent_id: supervisor.id,
@@ -210,7 +204,6 @@ defmodule Core.Schema.AgentInteractionTest do
         |> AgentInteraction.changeset(attrs)
         |> Repo.insert()
 
-      # updated_at 필드가 스키마에 없음
       refute Map.has_key?(interaction, :updated_at) or
                (Map.has_key?(interaction, :updated_at) and interaction.updated_at == nil)
     end
@@ -225,7 +218,6 @@ defmodule Core.Schema.AgentInteractionTest do
 
       changeset = AgentInteraction.changeset(%AgentInteraction{}, attrs)
 
-      # SQLite에서는 외래키 위반 시 Ecto.ConstraintError 예외가 발생
       assert_raise Ecto.ConstraintError, fn ->
         Repo.insert!(changeset)
       end
@@ -241,7 +233,6 @@ defmodule Core.Schema.AgentInteractionTest do
 
       changeset = AgentInteraction.changeset(%AgentInteraction{}, attrs)
 
-      # SQLite에서는 외래키 위반 시 Ecto.ConstraintError 예외가 발생
       assert_raise Ecto.ConstraintError, fn ->
         Repo.insert!(changeset)
       end
@@ -260,7 +251,6 @@ defmodule Core.Schema.AgentInteractionTest do
 
       changeset = AgentInteraction.changeset(%AgentInteraction{}, attrs)
 
-      # SQLite에서는 외래키 위반 시 Ecto.ConstraintError 예외가 발생
       assert_raise Ecto.ConstraintError, fn ->
         Repo.insert!(changeset)
       end

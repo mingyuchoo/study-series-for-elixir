@@ -40,13 +40,11 @@ defmodule Core.Schema.AgentTest do
     end
 
     test "temperature는 0.0 이상 2.0 이하여야 한다" do
-      # 유효한 범위
       for temp <- [0.0, 1.0, 2.0] do
         changeset = Agent.changeset(%Agent{}, %{type: :worker, name: "test", temperature: temp})
         assert changeset.valid?, "Temperature #{temp} should be valid"
       end
 
-      # 유효하지 않은 범위
       for temp <- [-0.1, 2.1, 3.0] do
         changeset = Agent.changeset(%Agent{}, %{type: :worker, name: "test", temperature: temp})
         refute changeset.valid?, "Temperature #{temp} should be invalid"
@@ -55,11 +53,9 @@ defmodule Core.Schema.AgentTest do
     end
 
     test "max_iterations는 0보다 커야 한다" do
-      # 유효한 값
       changeset = Agent.changeset(%Agent{}, %{type: :worker, name: "test", max_iterations: 1})
       assert changeset.valid?
 
-      # 유효하지 않은 값
       for iter <- [0, -1] do
         changeset =
           Agent.changeset(%Agent{}, %{type: :worker, name: "test", max_iterations: iter})
@@ -112,13 +108,11 @@ defmodule Core.Schema.AgentTest do
     end
 
     test "name은 고유해야 한다" do
-      # 첫 번째 에이전트 생성
       {:ok, _} =
         %Agent{}
         |> Agent.changeset(%{type: :worker, name: "unique_name"})
         |> Repo.insert()
 
-      # 같은 이름으로 두 번째 에이전트 생성 시도
       changeset =
         %Agent{}
         |> Agent.changeset(%{type: :worker, name: "unique_name"})

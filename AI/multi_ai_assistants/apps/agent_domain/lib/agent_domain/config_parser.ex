@@ -45,7 +45,6 @@ defmodule AgentDomain.ConfigParser do
       "enabled_tools" => []
     }
 
-    # ## 헤딩으로 섹션 분리
     parts = Regex.split(~r/^## /m, body, trim: true)
 
     Enum.reduce(parts, sections, fn part, acc ->

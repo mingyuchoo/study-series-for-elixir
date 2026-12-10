@@ -23,7 +23,6 @@ defmodule PlayaWeb.RoleLive.Show do
     role = Accounts.get_role!(role_id)
     {:ok, _} = Accounts.delete_role(role)
 
-    # 수정
     {:noreply, push_navigate(socket, to: "/accounts/roles")}
   end
 

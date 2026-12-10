@@ -32,8 +32,6 @@ defmodule Core.MCP.Server do
   @server_name "multi-ai-assistants-mcp-server"
   @server_version "1.0.0"
 
-  # 클라이언트 API
-
   @doc """
   MCP 서버를 시작합니다.
   """
@@ -79,8 +77,6 @@ defmodule Core.MCP.Server do
   """
   def protocol_version, do: @protocol_version
 
-  # 서버 콜백
-
   @impl true
   def init(_opts) do
     state = %{
@@ -103,8 +99,6 @@ defmodule Core.MCP.Server do
   def handle_call(:get_state, _from, state) do
     {:reply, state, state}
   end
-
-  # 비공개 함수들
 
   defp process_request(request, state) do
     with {:ok, method} <- get_method(request),

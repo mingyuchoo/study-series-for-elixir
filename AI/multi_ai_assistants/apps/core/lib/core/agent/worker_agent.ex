@@ -16,8 +16,6 @@ defmodule Core.Agent.WorkerAgent do
 
   defstruct [:agent_id, :agent, :tools, :current_task]
 
-  # 클라이언트 API
-
   @doc """
   WorkerAgent 프로세스를 시작합니다.
 
@@ -68,8 +66,6 @@ defmodule Core.Agent.WorkerAgent do
     GenServer.call(worker_pid, {:execute_task_stream, task_attrs, stream_callback}, 180_000)
   end
 
-  # 서버 콜백
-
   @impl true
   def init(agent_id) do
     case Agents.get_agent(agent_id) do
@@ -99,11 +95,9 @@ defmodule Core.Agent.WorkerAgent do
     state = refresh_agent_config(state)
     Logger.info("WorkerAgent #{state.agent.name} received task: #{inspect(task_attrs)}")
 
-    # AgentTask 레코드 생성
     {:ok, agent_task} = create_agent_task(state, task_attrs)
     state = %{state | current_task: agent_task}
 
-    # 작업 상태를 진행 중으로 업데이트
     {:ok, agent_task} =
       agent_task
       |> AgentTask.changeset(%{status: :in_progress, started_at: DateTime.utc_now()})
@@ -111,15 +105,12 @@ defmodule Core.Agent.WorkerAgent do
 
     start_time = System.monotonic_time(:millisecond)
 
-    # ReactEngine을 사용하여 작업 실행
     case run_task(state, task_attrs) do
       {:ok, result} ->
         duration_ms = System.monotonic_time(:millisecond) - start_time
 
-        # 작업 상태를 완료로 업데이트
         {:ok, _agent_task} = update_task_status(agent_task, :completed, result)
 
-        # 성공 작업 학습 (메모리 저장)
         record_task_execution(state, task_attrs, result, duration_ms, true)
 
         state = %{state | current_task: nil}
@@ -128,10 +119,8 @@ defmodule Core.Agent.WorkerAgent do
       {:error, reason} = error ->
         duration_ms = System.monotonic_time(:millisecond) - start_time
 
-        # 작업 상태를 실패로 업데이트
         {:ok, _agent_task} = update_task_status(agent_task, :failed, reason)
 
-        # 실패 패턴 학습 (메모리 저장)
         record_task_execution(state, task_attrs, reason, duration_ms, false)
 
         state = %{state | current_task: nil}
@@ -144,11 +133,9 @@ defmodule Core.Agent.WorkerAgent do
     state = refresh_agent_config(state)
     Logger.info("WorkerAgent #{state.agent.name} received streaming task: #{inspect(task_attrs)}")
 
-    # AgentTask 레코드 생성
     {:ok, agent_task} = create_agent_task(state, task_attrs)
     state = %{state | current_task: agent_task}
 
-    # 작업 상태를 진행 중으로 업데이트
     {:ok, agent_task} =
       agent_task
       |> AgentTask.changeset(%{status: :in_progress, started_at: DateTime.utc_now()})
@@ -156,15 +143,12 @@ defmodule Core.Agent.WorkerAgent do
 
     start_time = System.monotonic_time(:millisecond)
 
-    # ReactEngine 스트리밍 모드로 실행
     case run_task_stream(state, task_attrs, stream_callback) do
       {:ok, result} ->
         duration_ms = System.monotonic_time(:millisecond) - start_time
 
-        # 작업 상태를 완료로 업데이트
         {:ok, _agent_task} = update_task_status(agent_task, :completed, result)
 
-        # 성공 작업 학습 (메모리 저장)
         record_task_execution(state, task_attrs, result, duration_ms, true)
 
         state = %{state | current_task: nil}
@@ -173,18 +157,14 @@ defmodule Core.Agent.WorkerAgent do
       {:error, reason} = error ->
         duration_ms = System.monotonic_time(:millisecond) - start_time
 
-        # 작업 상태를 실패로 업데이트
         {:ok, _agent_task} = update_task_status(agent_task, :failed, reason)
 
-        # 실패 패턴 학습 (메모리 저장)
         record_task_execution(state, task_attrs, reason, duration_ms, false)
 
         state = %{state | current_task: nil}
         {:reply, error, state}
     end
   end
-
-  # 비공개 함수들
 
   defp load_enabled_tools(%Agent{enabled_tools: enabled_tool_names}) do
     all_tools = ToolRegistry.get_tools()
@@ -250,13 +230,10 @@ defmodule Core.Agent.WorkerAgent do
     user_request = task_attrs[:user_request]
     context = task_attrs[:context]
 
-    # 초기 메시지 구성
     messages = build_initial_messages(user_request, context, task_attrs[:conversation_id])
 
-    # 스킬이 포함된 시스템 프롬프트 구성
     system_prompt = build_system_prompt_with_skills(state.agent, task_attrs[:user_id])
 
-    # ReactEngine 실행
     opts = [
       system_prompt: system_prompt,
       max_iterations: state.agent.max_iterations || 10,
@@ -278,13 +255,10 @@ defmodule Core.Agent.WorkerAgent do
     user_request = task_attrs[:user_request]
     context = task_attrs[:context]
 
-    # 초기 메시지 구성
     messages = build_initial_messages(user_request, context, task_attrs[:conversation_id])
 
-    # 스킬이 포함된 시스템 프롬프트 구성
     system_prompt = build_system_prompt_with_skills(state.agent, task_attrs[:user_id])
 
-    # ReactEngine 스트리밍 모드 실행
     opts = [
       system_prompt: system_prompt,
       max_iterations: state.agent.max_iterations || 10,
@@ -303,17 +277,13 @@ defmodule Core.Agent.WorkerAgent do
   end
 
   defp build_system_prompt_with_skills(agent, user_id) do
-    # 에이전트의 활성화된 도구 기반으로 사용 가능한 스킬 가져오기
     available_skills = SkillRegistry.get_available_skills(agent.enabled_tools)
 
-    # 스킬 프롬프트 섹션 구성
     skill_prompt = SkillRegistry.build_skill_prompt(available_skills)
 
-    # 사용자 프로필 정보 가져오기
     user_context = build_user_context(user_id)
     knowledge_context = build_knowledge_context(agent, user_id)
 
-    # 기본 시스템 프롬프트에 사용자 컨텍스트와 스킬 지식 결합
     base_prompt =
       if user_context != "" do
         """
@@ -384,7 +354,6 @@ defmodule Core.Agent.WorkerAgent do
 
   defp rag_description(_rag), do: ""
 
-  # 사용자 프로필 기반 컨텍스트 생성
   defp build_user_context(user_id) do
     case MemoryManager.get_user_profile(user_id) do
       {:ok, profile} ->
@@ -484,7 +453,6 @@ defmodule Core.Agent.WorkerAgent do
 
   defp same_current_request?(_history_content, _current_request), do: false
 
-  # 작업 실행 결과를 메모리에 저장
   defp record_task_execution(state, task_attrs, result_or_error, duration_ms, success) do
     key = "task_#{DateTime.utc_now() |> DateTime.to_unix()}"
 

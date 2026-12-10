@@ -8,8 +8,6 @@ defmodule ElixirBlog.Blog.MarkdownCache do
 
   @table_name :markdown_cache
 
-  ## Client API
-
   def start_link(opts \\ []) do
     GenServer.start_link(__MODULE__, opts, name: __MODULE__)
   end
@@ -44,15 +42,11 @@ defmodule ElixirBlog.Blog.MarkdownCache do
     :ok
   end
 
-  ## Server Callbacks
-
   @impl true
   def init(_opts) do
     :ets.new(@table_name, [:named_table, :set, :public, read_concurrency: true])
     {:ok, %{}}
   end
-
-  ## Private Functions
 
   defp generate_key(content) do
     :crypto.hash(:md5, content) |> Base.encode16()

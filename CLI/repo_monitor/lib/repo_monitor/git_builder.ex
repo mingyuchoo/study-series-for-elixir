@@ -39,7 +39,6 @@ defmodule RepoMonitor.GitBuilder do
   defp run_build(repo_path, build_command) do
     Logger.info("Running build command in #{repo_path}: #{build_command}")
 
-    # Use try/rescue for better error handling in OTP 27
     try do
       case System.cmd("sh", ["-c", build_command], cd: repo_path) do
         {result, 0} ->

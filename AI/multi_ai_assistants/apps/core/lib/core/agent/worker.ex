@@ -11,8 +11,6 @@ defmodule Core.Agent.Worker do
 
   defstruct [:conversation_id, :messages, :tools]
 
-  # 클라이언트 API
-
   def start_link(opts) do
     conversation_id = Keyword.fetch!(opts, :conversation_id)
     GenServer.start_link(__MODULE__, conversation_id, name: via_tuple(conversation_id))
@@ -25,8 +23,6 @@ defmodule Core.Agent.Worker do
   def get_history(conversation_id) do
     GenServer.call(via_tuple(conversation_id), :get_history)
   end
-
-  # 서버 콜백
 
   @impl true
   def init(conversation_id) do
@@ -41,16 +37,13 @@ defmodule Core.Agent.Worker do
 
   @impl true
   def handle_call({:chat, user_message}, _from, state) do
-    # 사용자 메시지 추가
     user_msg = %{role: "user", content: user_message, tool_calls: nil, tool_call_id: nil}
     state = add_message(state, user_msg)
 
-    # ReactEngine 실행
     system_prompt = get_system_prompt(state.conversation_id)
 
     case ReactEngine.run(state.messages, state.tools, system_prompt: system_prompt) do
       {:ok, response, updated_messages} ->
-        # 새 메시지(어시스턴트 + 도구 메시지)를 DB에 저장
         new_messages = Enum.drop(updated_messages, length(state.messages))
         state = save_new_messages(state, new_messages)
 
@@ -65,8 +58,6 @@ defmodule Core.Agent.Worker do
   def handle_call(:get_history, _from, state) do
     {:reply, state.messages, state}
   end
-
-  # 헬퍼 함수들
 
   defp via_tuple(conversation_id) do
     {:via, Registry, {Core.Agent.Registry, conversation_id}}
@@ -83,13 +74,11 @@ defmodule Core.Agent.Worker do
   end
 
   defp add_message(state, attrs) do
-    # 데이터베이스에 저장
     {:ok, message} =
       %Message{}
       |> Message.changeset(Map.put(attrs, :conversation_id, state.conversation_id))
       |> Repo.insert()
 
-    # 상태 업데이트
     %{state | messages: List.insert_at(state.messages, -1, message_to_map(message))}
   end
 

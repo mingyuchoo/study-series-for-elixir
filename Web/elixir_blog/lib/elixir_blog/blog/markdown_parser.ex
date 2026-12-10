@@ -17,17 +17,13 @@ defmodule ElixirBlog.Blog.MarkdownParser do
       {:ok, "<h1>Hello</h1>\\n<p>This is a test.</p>\\n"}
   """
   def parse(markdown_text) when is_binary(markdown_text) do
-    # Check cache first
     case MarkdownCache.get(markdown_text) do
       {:ok, cached_html} ->
         {:ok, cached_html}
 
       :miss ->
-        # Cache miss - parse and cache the result
-        # Remove frontmatter before parsing
         content_without_frontmatter = remove_frontmatter(markdown_text)
 
-        # MDEx options with safe rendering (disallows raw HTML and unsafe URLs)
         options = [
           extension: [
             strikethrough: true,
@@ -48,8 +44,6 @@ defmodule ElixirBlog.Blog.MarkdownParser do
 
         case MDEx.to_html(content_without_frontmatter, options) do
           {:ok, html} ->
-            # Sanitize HTML to prevent XSS attacks
-            # Allow common markdown elements but strip potentially dangerous content
             sanitized_html = HtmlSanitizeEx.markdown_html(html)
             MarkdownCache.put(markdown_text, sanitized_html)
             {:ok, sanitized_html}
@@ -110,42 +104,27 @@ defmodule ElixirBlog.Blog.MarkdownParser do
       1
   """
   def calculate_reading_time(markdown_text) when is_binary(markdown_text) do
-    # Remove frontmatter
     content = remove_frontmatter(markdown_text)
 
-    # Remove Markdown syntax (headings, links, code blocks, etc.)
     clean_text =
       content
-      # Remove code blocks
       |> String.replace(~r/```[\s\S]*?```/, "")
-      # Remove inline code
       |> String.replace(~r/`[^`]+`/, "")
-      # Remove images
       |> String.replace(~r/!\[.*?\]\(.*?\)/, "")
-      # Replace links with text
       |> String.replace(~r/\[([^\]]+)\]\([^\)]+\)/, "\\1")
-      # Remove heading markers
       |> String.replace(~r/^\#{1,6}\s+/m, "")
-      # Remove formatting markers
       |> String.replace(~r/[*_~`]/, "")
 
-    # Count Korean characters and words
     korean_chars = count_korean_characters(clean_text)
     english_words = count_english_words(clean_text)
 
-    # Korean: ~250 syllables per minute
-    # English: ~250 words per minute
-    # Combine both for mixed content
     korean_minutes = korean_chars / 250
     english_minutes = english_words / 250
 
     total_minutes = korean_minutes + english_minutes
 
-    # Minimum 1 minute
     max(ceil(total_minutes), 1)
   end
-
-  # Private helper functions
 
   defp remove_frontmatter(text) do
     case String.split(text, "---", parts: 3) do

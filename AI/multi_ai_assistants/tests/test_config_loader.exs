@@ -1,14 +1,11 @@
 #!/usr/bin/env elixir
 
-# ConfigLoader 테스트 스크립트
-
 alias Core.Agent.ConfigLoader
 alias Core.Contexts.Agents
 alias Core.Repo
 
 IO.puts("=== ConfigLoader 테스트 시작 ===\n")
 
-# 1. 모든 설정 파일 로드
 IO.puts("1. 설정 파일 로드 중...")
 
 case ConfigLoader.load_all_configs() do
@@ -26,7 +23,6 @@ end
 
 IO.puts("")
 
-# 2. DB에서 에이전트 조회
 IO.puts("2. DB에서 에이전트 조회...")
 
 all_agents = Agents.list_agents()
@@ -40,7 +36,6 @@ IO.puts("  - Worker: #{length(workers)}개")
 
 IO.puts("")
 
-# 3. 개별 에이전트 상세 정보
 IO.puts("3. 에이전트 상세 정보:")
 
 Enum.each(all_agents, fn agent ->

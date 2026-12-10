@@ -42,8 +42,6 @@ defmodule PlayaWeb.UserLive.Index do
     user = Accounts.get_user!(user_id)
     {:ok, _} = Accounts.delete_user(user)
 
-    # NOTE:
-    # User가 삭제될 때 Role에 user_count 1 차감
     Enum.each(user.roles, fn role -> Accounts.decrease_user_count(role) end)
 
     {:noreply, stream_delete(socket, :users, user)}

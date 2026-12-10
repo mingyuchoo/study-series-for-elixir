@@ -79,7 +79,6 @@ defmodule Playa.AccountsTest do
       {:error, changeset} = Accounts.register_user(%{email: email})
       assert "has already been taken" in errors_on(changeset).email
 
-      # Now try with the upper cased email too, to check that email case is ignored.
       {:error, changeset} = Accounts.register_user(%{email: String.upcase(email)})
       assert "has already been taken" in errors_on(changeset).email
     end
@@ -106,7 +105,6 @@ defmodule Playa.AccountsTest do
       assert user2.id in user_ids
       assert length(users) >= 2
 
-      # Verify roles are preloaded
       first_user = List.first(users)
       assert Ecto.assoc_loaded?(first_user.roles)
     end
@@ -225,7 +223,6 @@ defmodule Playa.AccountsTest do
       role_users = Accounts.list_role_user_by_user_id(user.id)
       role_user_ids = Enum.map(role_users, & &1.id)
 
-      # User has default role + role1 + role2, so check if our created roles are present
       assert role_user1.id in role_user_ids
       assert role_user2.id in role_user_ids
       assert length(role_users) >= 2
@@ -271,7 +268,6 @@ defmodule Playa.AccountsTest do
 
   describe "is_admin?/1" do
     test "returns true when user has Admin role" do
-      # Create or get existing Admin role to avoid unique constraint
       admin_role =
         case Accounts.create_role(%{name: "Admin", description: "Administrator", user_count: 0}) do
           {:ok, role} -> role

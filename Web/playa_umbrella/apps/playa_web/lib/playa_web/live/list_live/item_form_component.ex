@@ -69,16 +69,13 @@ defmodule PlayaWeb.ListLive.ItemFormComponent do
   @impl true
   def update(%{item: item, scope: scope} = assigns, socket) do
     changeset = Works.change_item(item)
-    # 모든 리스트를 가져옴
     lists = Works.list_lists()
     status_values = Works.Item.status_values()
 
     {:ok,
      socket
      |> assign(assigns)
-     # Scope를 소켓에 전달
      |> assign(:scope, scope)
-     # 리스트 데이터를 소켓에 할당
      |> assign(:lists, lists)
      |> assign(:status_values, status_values)
      |> assign_form(changeset)}
@@ -116,9 +113,6 @@ defmodule PlayaWeb.ListLive.ItemFormComponent do
 
   defp save_item(socket, :item_new, item_params) do
     item_params
-    # IMPORTANT:
-    # 보안 목적으로 redner에서 처리하지 않고
-    # 함수 안에서 usre_id를 넣음
     |> Map.put("user_id", socket.assigns.scope.current_user_id)
     |> Works.create_item()
     |> case do

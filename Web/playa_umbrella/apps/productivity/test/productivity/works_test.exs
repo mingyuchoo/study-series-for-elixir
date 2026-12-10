@@ -16,7 +16,6 @@ defmodule Productivity.WorksTest do
       assert list1.id in list_ids
       assert list2.id in list_ids
 
-      # Verify associations are preloaded
       first_list = List.first(lists)
       assert Ecto.assoc_loaded?(first_list.user)
       assert Ecto.assoc_loaded?(first_list.items)
@@ -142,7 +141,6 @@ defmodule Productivity.WorksTest do
       assert item1.id in item_ids
       assert item2.id in item_ids
 
-      # Verify associations are preloaded
       first_item = List.first(items)
       assert Ecto.assoc_loaded?(first_item.user)
       assert Ecto.assoc_loaded?(first_item.list)

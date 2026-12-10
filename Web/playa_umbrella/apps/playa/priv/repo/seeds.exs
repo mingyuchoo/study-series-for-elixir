@@ -1,20 +1,8 @@
-# Script for populating the database. You can run it as:
-#
-#      mix run priv/repo/seeds.exs
-#
-# Inside the script, you can read and write to any of your
-# repositories directly:
-#
-#      Playa.Repo.insert!(%Playa.SomeSchema{})
-#
-# We recommend using the bang functions (`insert!`, `update!`
-# and so on) as they will fail if something goes wrong.
 
 alias Playa.Accounts
 alias Playa.Accounts.Role
 alias Playa.Repo
 
-# Roles
 [
   %{name: "Appr", description: "Apprentice"},
   %{name: "Dev", description: "Developer"},
@@ -36,7 +24,6 @@ alias Playa.Repo
   end
 end)
 
-# Users
 [
   %{email: "ghost@email.com", password: "qwe123QWE!@#", nickname: "Ghost", role_id: 1}
 ]

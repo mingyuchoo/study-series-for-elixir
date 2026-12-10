@@ -104,7 +104,6 @@ defmodule Core.Contexts.Mcps do
 
   defp extract_env_var_name(_), do: nil
 
-  # 외부 호출자에게 일관된 형태로 노출 (기존 API 형태 유지)
   defp to_external(%Mcp{} = mcp) do
     %{
       id: mcp.id,

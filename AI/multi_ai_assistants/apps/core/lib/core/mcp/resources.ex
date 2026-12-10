@@ -44,11 +44,9 @@ defmodule Core.MCP.Resources do
   end
 
   defp project_root do
-    # umbrella 프로젝트 루트 찾기
     case File.cwd() do
       {:ok, cwd} ->
         if String.contains?(cwd, "/apps/") do
-          # apps/core 또는 apps/web 내부에서 실행 중
           cwd |> Path.join("../..") |> Path.expand()
         else
           cwd
@@ -111,8 +109,6 @@ defmodule Core.MCP.Resources do
     {:error, Protocol.invalid_params_error("Missing required parameter: uri")}
   end
 
-  # 비공개 함수들 - 목록 조회
-
   defp list_agent_resources do
     case File.ls(agents_dir()) do
       {:ok, files} ->
@@ -159,7 +155,6 @@ defmodule Core.MCP.Resources do
   end
 
   defp build_agent_resource_entry(filename) do
-    # supervisor_main.md -> supervisor, main
     name = String.trim_trailing(filename, ".md")
     {type, agent_name} = parse_agent_filename(name)
 
@@ -186,8 +181,6 @@ defmodule Core.MCP.Resources do
       [single] -> {"agent", single}
     end
   end
-
-  # 비공개 함수들 - 읽기
 
   defp read_agent_resource(type, name, uri) do
     filename = "#{type}_#{name}.md"
@@ -310,8 +303,6 @@ defmodule Core.MCP.Resources do
         {:error, Protocol.internal_error("Failed to list skills: #{inspect(reason)}")}
     end
   end
-
-  # 비공개 함수들 - URI 파싱
 
   defp parse_uri("agent://" <> rest) do
     case String.split(rest, "/", parts: 2) do

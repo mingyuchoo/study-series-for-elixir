@@ -9,11 +9,7 @@ defmodule WebWeb.Telemetry do
   @impl true
   def init(_arg) do
     children = [
-      # Telemetry poller는 지정된 주기 측정을 10_000ms마다 실행합니다.
-      # 자세한 내용: https://hexdocs.pm/telemetry_metrics
       {:telemetry_poller, measurements: periodic_measurements(), period: 10_000}
-      # 리포터를 supervision tree의 자식으로 추가하세요.
-      # {Telemetry.Metrics.ConsoleReporter, metrics: metrics()}
     ]
 
     Supervisor.init(children, strategy: :one_for_one)
@@ -21,7 +17,6 @@ defmodule WebWeb.Telemetry do
 
   def metrics do
     [
-      # Phoenix 메트릭
       summary("phoenix.endpoint.start.system_time",
         unit: {:native, :millisecond}
       ),
@@ -52,7 +47,6 @@ defmodule WebWeb.Telemetry do
         unit: {:native, :millisecond}
       ),
 
-      # VM 메트릭
       summary("vm.memory.total", unit: {:byte, :kilobyte}),
       summary("vm.total_run_queue_lengths.total"),
       summary("vm.total_run_queue_lengths.cpu"),
@@ -69,9 +63,6 @@ defmodule WebWeb.Telemetry do
 
   defp periodic_measurements do
     [
-      # 주기적으로 호출될 모듈, 함수, 인자입니다.
-      # 이 함수는 :telemetry.execute/3을 호출해야 하며, 위에 메트릭이 추가되어야 합니다.
-      # {WebWeb, :count_users, []}
     ]
   end
 end

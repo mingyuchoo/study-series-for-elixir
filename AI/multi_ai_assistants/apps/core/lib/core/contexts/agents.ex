@@ -331,7 +331,6 @@ defmodule Core.Contexts.Agents do
     query
     |> Repo.all()
     |> Enum.flat_map_reduce(1, fn interaction, order ->
-      # Supervisor가 먼저, Worker가 다음
       entries = [
         %{
           order: order,

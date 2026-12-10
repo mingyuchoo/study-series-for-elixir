@@ -21,7 +21,6 @@ defmodule WebWeb do
     quote do
       use Phoenix.Router, helpers: false
 
-      # 파이프라인에서 사용할 공통 연결 및 컨트롤러 함수 import
       import Plug.Conn
       import Phoenix.Controller
       import Phoenix.LiveView.Router
@@ -64,27 +63,21 @@ defmodule WebWeb do
     quote do
       use Phoenix.Component
 
-      # 컨트롤러에서 편의 함수 import
       import Phoenix.Controller,
         only: [get_csrf_token: 0, view_module: 1, view_template: 1]
 
-      # HTML 렌더링을 위한 일반 헬퍼 포함
       unquote(html_helpers())
     end
   end
 
   defp html_helpers do
     quote do
-      # HTML 이스케이프 기능
       import Phoenix.HTML
-      # 핵심 UI 컴포넌트
       import WebWeb.CoreComponents
 
-      # 템플릿에서 사용하는 공통 모듈
       alias Phoenix.LiveView.JS
       alias WebWeb.Layouts
 
-      # ~p 시길을 사용한 라우트 생성
       unquote(verified_routes())
     end
   end

@@ -17,21 +17,18 @@ defmodule WebWeb.Router do
     plug :accepts, ["json"]
   end
 
-  # 공개 라우트
   scope "/", WebWeb do
     pipe_through :browser
 
     get "/", PageController, :home
   end
 
-  # API
   scope "/api", WebWeb do
     pipe_through :api
 
     get "/health", HealthController, :index
   end
 
-  # 비인증 사용자 전용 (로그인/회원가입)
   scope "/", WebWeb do
     pipe_through [:browser, :redirect_if_user_is_authenticated]
 
@@ -44,7 +41,6 @@ defmodule WebWeb.Router do
     post "/users/log_in", UserSessionController, :create
   end
 
-  # 인증 필수
   scope "/", WebWeb do
     pipe_through [:browser, :require_authenticated_user]
 
@@ -74,7 +70,6 @@ defmodule WebWeb.Router do
     end
   end
 
-  # 로그아웃과 current_user mount (공용)
   scope "/", WebWeb do
     pipe_through [:browser]
 
@@ -84,7 +79,6 @@ defmodule WebWeb.Router do
     end
   end
 
-  # LiveDashboard (관리자)
   import Phoenix.LiveDashboard.Router
 
   scope "/admin" do

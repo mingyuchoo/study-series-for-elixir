@@ -15,12 +15,6 @@ defmodule Core.Agent.SupervisorAgent do
   alias Core.Repo
   alias Core.Schema.{Agent, Conversation, Message}
 
-  # 프로필 수집 상태
-  # :idle - 프로필 수집 중이 아님
-  # :collecting_user_name - 사용자 이름 수집 중
-  # :collecting_agent_name - AI 비서 이름 수집 중
-  # :collecting_city - 도시 수집 중
-  # :complete - 프로필 수집 완료
   defstruct [
     :agent_id,
     :agent,
@@ -30,8 +24,6 @@ defmodule Core.Agent.SupervisorAgent do
     profile_state: :idle,
     partial_profile: %{}
   ]
-
-  # 클라이언트 API
 
   @doc """
   SupervisorAgent 프로세스를 시작합니다.
@@ -93,8 +85,6 @@ defmodule Core.Agent.SupervisorAgent do
     GenServer.call(via_tuple(conversation_id), {:resume_run, run_id, liveview_pid}, 180_000)
   end
 
-  # 서버 콜백
-
   @impl true
   def init({agent_id, conversation_id}) do
     case Agents.get_agent(agent_id) do
@@ -103,13 +93,10 @@ defmodule Core.Agent.SupervisorAgent do
 
       %Agent{type: :supervisor} = agent ->
         conversation = Repo.get!(Conversation, conversation_id)
-        # 사용 가능한 Worker 로드
         worker_agents_data = Agents.list_workers()
 
-        # Worker 프로세스 시작
         worker_agents = start_workers(worker_agents_data)
 
-        # 프로필 상태 초기화
         {profile_state, partial_profile} = init_profile_state(conversation.user_id)
 
         state = %__MODULE__{
@@ -139,16 +126,12 @@ defmodule Core.Agent.SupervisorAgent do
   def handle_call({:chat, user_message}, _from, state) do
     Logger.info("SupervisorAgent received message: #{user_message}")
 
-    # 프로필 수집 중인지 확인
     case state.profile_state do
       :idle ->
-        # 프로필 완전한지 확인
         case check_and_start_profile_collection(state) do
           {:collecting, new_state, greeting} ->
-            # 사용자 메시지 저장
             save_user_message(state.conversation_id, user_message)
 
-            # 인사말 + 첫 질문 저장
             save_message(state.conversation_id, %{
               role: :assistant,
               content: greeting,
@@ -158,17 +141,14 @@ defmodule Core.Agent.SupervisorAgent do
             {:reply, {:ok, greeting}, new_state}
 
           {:complete, _state} ->
-            # 프로필 완료, 정상 처리
             process_normal_message(state, user_message)
         end
 
       collecting_state
       when collecting_state in [:collecting_user_name, :collecting_agent_name, :collecting_city] ->
-        # 프로필 수집 중 - 응답 처리
         process_profile_response(state, user_message)
 
       :complete ->
-        # 프로필 수집 완료, 정상 처리
         process_normal_message(state, user_message)
     end
   end
@@ -177,7 +157,6 @@ defmodule Core.Agent.SupervisorAgent do
   def handle_call({:stream_chat, user_message, liveview_pid}, _from, state) do
     Logger.info("SupervisorAgent received streaming message: #{user_message}")
 
-    # 프로필 수집 중인 경우 일반 응답 (짧은 응답이므로 스트리밍 불필요)
     case state.profile_state do
       :idle ->
         case check_and_start_profile_collection(state) do
@@ -199,11 +178,9 @@ defmodule Core.Agent.SupervisorAgent do
 
       collecting_state
       when collecting_state in [:collecting_user_name, :collecting_agent_name, :collecting_city] ->
-        # 프로필 수집 중 - 일반 응답 처리
         process_profile_response(state, user_message, liveview_pid)
 
       :complete ->
-        # 프로필 수집 완료, 스트리밍 처리
         process_streaming_message(state, user_message, liveview_pid)
     end
   end
@@ -233,9 +210,6 @@ defmodule Core.Agent.SupervisorAgent do
     {:reply, result, %{state | worker_agents: worker_agents}}
   end
 
-  # LiveView 가 스트리밍 응답을 기다리고 있는 경우 완료 알림을 전송한다.
-  # 프로필 수집처럼 GenServer 동기 응답으로 즉시 결과를 돌려줄 때도
-  # LiveView UI 가 "실시간 응답 중" 상태에 머무르지 않도록 동일한 메시지를 보낸다.
   defp notify_stream_complete(liveview_pid, conversation_id, response)
        when is_pid(liveview_pid) do
     send(liveview_pid, {:stream_complete, conversation_id, response})
@@ -250,14 +224,12 @@ defmodule Core.Agent.SupervisorAgent do
 
   defp notify_agent_status(_liveview_pid, _conversation_id, _agent_name, _status), do: :ok
 
-  # 프로필 완료 여부 확인 및 수집 시작
   defp check_and_start_profile_collection(state) do
     case MemoryManager.get_user_profile(state.user_id) do
       {:ok, profile} ->
         continue_profile_collection(state, profile)
 
       {:error, _} ->
-        # 프로필 없음 - 처음부터 시작
         greeting = """
         안녕하세요! 👋 저는 당신의 AI 비서입니다.
 
@@ -320,20 +292,16 @@ defmodule Core.Agent.SupervisorAgent do
     {:collecting, %{state | profile_state: :collecting_city, partial_profile: profile}, greeting}
   end
 
-  # 프로필 응답 처리 (스트리밍 컨텍스트가 아닌 일반 호출용)
   defp process_profile_response(state, user_message),
     do: process_profile_response(state, user_message, nil)
 
-  # 프로필 응답 처리
   defp process_profile_response(state, user_message, liveview_pid) do
-    # 사용자 메시지 저장
     save_user_message(state.conversation_id, user_message)
 
     trimmed_input = String.trim(user_message)
 
     case state.profile_state do
       :collecting_user_name ->
-        # 사용자 이름 저장
         new_profile = Map.put(state.partial_profile, :user_name, trimmed_input)
         save_partial_profile(state.user_id, new_profile)
 
@@ -355,7 +323,6 @@ defmodule Core.Agent.SupervisorAgent do
         {:reply, {:ok, response}, new_state}
 
       :collecting_agent_name ->
-        # AI 비서 이름 저장
         user_name =
           Map.get(state.partial_profile, :user_name) ||
             Map.get(state.partial_profile, "user_name")
@@ -381,7 +348,6 @@ defmodule Core.Agent.SupervisorAgent do
         {:reply, {:ok, response}, new_state}
 
       :collecting_city ->
-        # 도시 저장 및 프로필 완료
         user_name =
           Map.get(state.partial_profile, :user_name) ||
             Map.get(state.partial_profile, "user_name")
@@ -392,7 +358,6 @@ defmodule Core.Agent.SupervisorAgent do
 
         new_profile = Map.put(state.partial_profile, :city, trimmed_input)
 
-        # 완전한 프로필 저장
         case MemoryManager.save_user_profile(state.user_id, new_profile) do
           {:ok, _} ->
             Logger.info("Profile collection completed for user: #{user_name}")
@@ -422,30 +387,23 @@ defmodule Core.Agent.SupervisorAgent do
     end
   end
 
-  # 부분 프로필 저장 (MemoryManager 활용)
   defp save_partial_profile(user_id, profile) do
-    # 임시로 부분 프로필도 저장 (빈 값이 있어도)
     MemoryManager.save_user_profile(user_id, profile)
   end
 
-  # 스트리밍 메시지 처리 (그룹 채팅 모드)
   defp process_streaming_message(state, user_message, liveview_pid) do
     process_group_chat(state, user_message, liveview_pid)
   end
 
-  # 일반 메시지 처리 (그룹 채팅 모드, 단 LiveView 통보 없음)
   defp process_normal_message(state, user_message) do
     process_group_chat(state, user_message, nil)
   end
 
-  # 그룹 채팅 실행 — 항상 GroupChat 모듈을 통해 처리합니다.
-  # liveview_pid가 nil이면 스트리밍/이벤트 통보만 생략됩니다.
   defp process_group_chat(state, user_message, liveview_pid) do
     start_time = System.monotonic_time(:millisecond)
     notify_agent_status(liveview_pid, state.conversation_id, state.agent.name, :running)
     worker_agents = refresh_worker_agents(state.worker_agents)
 
-    # 사용자 메시지 저장 (visibility: :user_facing — 기본값)
     save_user_message(state.conversation_id, user_message)
 
     case GroupChat.run(%{
@@ -459,11 +417,9 @@ defmodule Core.Agent.SupervisorAgent do
       {:ok, result} ->
         duration_ms = System.monotonic_time(:millisecond) - start_time
 
-        # 그룹 채팅에 사용된 워커 이름 모음 (성능 메트릭 키)
         worker_label = "group_chat"
         record_performance_metric(state, worker_label, duration_ms, true)
 
-        # LiveView에 최종 응답 알림 (스트리밍 스피너 종료용)
         notify_agent_status(liveview_pid, state.conversation_id, state.agent.name, :idle)
 
         if is_pid(liveview_pid) do
@@ -501,10 +457,8 @@ defmodule Core.Agent.SupervisorAgent do
   def terminate(reason, state) do
     Logger.info("SupervisorAgent terminating: #{inspect(reason)}")
 
-    # 대화 요약 저장
     save_conversation_summary(state)
 
-    # 모든 Worker 프로세스 종료
     Enum.each(state.worker_agents, fn {_agent, pid} ->
       if Process.alive?(pid) do
         Process.exit(pid, :shutdown)
@@ -513,8 +467,6 @@ defmodule Core.Agent.SupervisorAgent do
 
     :ok
   end
-
-  # 비공개 함수들
 
   defp via_tuple(conversation_id) do
     {:via, Registry, {Core.Agent.Registry, {:supervisor, conversation_id}}}
@@ -540,7 +492,6 @@ defmodule Core.Agent.SupervisorAgent do
     end)
   end
 
-  # 프로필 상태 초기화
   defp init_profile_state(user_id) do
     case MemoryManager.get_user_profile(user_id) do
       {:ok, profile} ->
@@ -559,7 +510,6 @@ defmodule Core.Agent.SupervisorAgent do
     end
   end
 
-  # 사용자 메시지 중복 검출용 (save_user_message에서 사용)
   defp same_current_request?(history_content, current_request)
        when is_binary(history_content) and is_binary(current_request) do
     trimmed_history = String.trim(history_content)
@@ -600,7 +550,6 @@ defmodule Core.Agent.SupervisorAgent do
   end
 
   defp record_performance_metric(state, worker_name, duration_ms, success) do
-    # 타임스탬프 기반 고유 키 생성
     key = "task_#{DateTime.utc_now() |> DateTime.to_unix()}"
 
     value = %{
@@ -626,7 +575,6 @@ defmodule Core.Agent.SupervisorAgent do
   end
 
   defp record_error_pattern(state, user_request, error_reason) do
-    # 오류에서 간단한 키 생성
     error_type = inspect(error_reason) |> String.slice(0, 50)
     key = "error_#{:erlang.phash2(error_type)}"
 
@@ -637,7 +585,6 @@ defmodule Core.Agent.SupervisorAgent do
       frequency: 1
     }
 
-    # 이 오류 패턴이 이미 존재하는지 확인
     existing =
       MemoryManager.retrieve(state.agent_id, :learned_pattern,
         key: key,
@@ -647,7 +594,6 @@ defmodule Core.Agent.SupervisorAgent do
     value =
       case existing do
         [memory | _] ->
-          # 빈도 증가
           old_value = memory.value
           %{value | frequency: Map.get(old_value, "frequency", 1) + 1}
 
@@ -670,9 +616,7 @@ defmodule Core.Agent.SupervisorAgent do
     end
   end
 
-  # 대화 요약 저장
   defp save_conversation_summary(state) do
-    # 대화에서 메시지 가져오기
     messages = get_conversation_messages(state.conversation_id)
 
     unless Enum.empty?(messages) do
@@ -696,7 +640,6 @@ defmodule Core.Agent.SupervisorAgent do
     end
   end
 
-  # 대화 메시지 조회
   defp get_conversation_messages(conversation_id) do
     import Ecto.Query
 
@@ -707,7 +650,6 @@ defmodule Core.Agent.SupervisorAgent do
     |> Repo.all()
   end
 
-  # 대화 요약 생성
   defp generate_conversation_summary(messages) do
     user_messages =
       messages
@@ -728,7 +670,6 @@ defmodule Core.Agent.SupervisorAgent do
     }
   end
 
-  # 주요 토픽 추출 (간단한 구현)
   defp extract_topics(user_messages) do
     user_messages
     |> Enum.take(5)

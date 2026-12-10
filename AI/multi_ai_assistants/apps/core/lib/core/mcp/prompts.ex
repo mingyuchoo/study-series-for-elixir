@@ -81,8 +81,6 @@ defmodule Core.MCP.Prompts do
     {:error, Protocol.invalid_params_error("Missing required parameter: name")}
   end
 
-  # 비공개 함수들
-
   defp convert_to_mcp_prompt(skill) do
     %{
       "name" => skill.name,
@@ -93,7 +91,6 @@ defmodule Core.MCP.Prompts do
   end
 
   defp extract_arguments(skill) do
-    # 스킬의 Input Schema에서 arguments 추출
     base_arguments = [
       %{
         "name" => "task",
@@ -102,7 +99,6 @@ defmodule Core.MCP.Prompts do
       }
     ]
 
-    # 스킬에 필요한 도구들을 기반으로 추가 arguments 생성
     tool_arguments =
       skill.allowed_tools
       |> Enum.map(fn tool ->
@@ -119,10 +115,8 @@ defmodule Core.MCP.Prompts do
   defp format_prompt_response(skill, arguments) do
     task = Map.get(arguments, "task", "")
 
-    # 워크플로우 내용을 시스템 메시지로 구성
     system_content = build_system_prompt(skill)
 
-    # 사용자 요청을 사용자 메시지로 구성
     user_content = build_user_prompt(skill, task)
 
     %{

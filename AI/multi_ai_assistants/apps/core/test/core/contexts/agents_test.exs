@@ -17,8 +17,6 @@ defmodule Core.Contexts.AgentsTest do
     end
 
     test "에이전트가 없으면 빈 목록을 반환한다" do
-      # 다른 테스트에서 생성된 에이전트가 있을 수 있으므로
-      # 새로운 테스트 환경에서 확인
       agents = Agents.list_agents()
       assert is_list(agents)
     end
@@ -163,12 +161,10 @@ defmodule Core.Contexts.AgentsTest do
     end
 
     test "활성 Supervisor가 없으면 nil을 반환한다" do
-      # disabled supervisor만 생성
       supervisor_fixture(%{name: "disabled_sup", status: :disabled})
 
       result = Agents.get_active_supervisor()
 
-      # 다른 테스트에서 생성된 active supervisor가 있을 수 있음
       assert result == nil or (result.type == :supervisor and result.status == :active)
     end
   end

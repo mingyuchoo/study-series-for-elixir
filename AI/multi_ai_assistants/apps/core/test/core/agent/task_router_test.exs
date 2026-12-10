@@ -10,7 +10,6 @@ defmodule Core.Agent.TaskRouterTest do
     :ok
   end
 
-  # 테스트용 Worker 구조체 생성 헬퍼
   defp create_worker(attrs) do
     %Agent{
       id: Ecto.UUID.generate(),
@@ -97,7 +96,6 @@ defmodule Core.Agent.TaskRouterTest do
     end
 
     test "Worker 이름에서 타입을 추출하여 매칭한다" do
-      # calculator_worker라는 이름은 calculator 도메인 키워드와 매칭
       named_worker =
         create_worker(%{
           name: "calculator_worker",
@@ -119,7 +117,6 @@ defmodule Core.Agent.TaskRouterTest do
     end
 
     test "설명에서 키워드를 매칭하여 점수를 계산한다" do
-      # calculator 도구를 가진 worker가 계산 요청에서 선호됨
       math_worker =
         create_worker(%{
           name: "worker_a",
@@ -143,9 +140,7 @@ defmodule Core.Agent.TaskRouterTest do
       worker2 = create_worker(%{name: "worker_2"})
       worker3 = create_worker(%{name: "worker_3"})
 
-      # 매칭되지 않는 요청
       assert {:ok, selected} = TaskRouter.select_worker("xyz", [worker1, worker2, worker3])
-      # 점수가 동일하면 첫 번째가 선택됨 (정렬이 안정적인 경우)
       assert selected.name in ["worker_1", "worker_2", "worker_3"]
     end
 
@@ -164,7 +159,6 @@ defmodule Core.Agent.TaskRouterTest do
           enabled_tools: ["file_system"]
         })
 
-      # 계산과 검색 모두 포함된 요청에서 해당 도구를 가진 worker 선택
       assert {:ok, selected} =
                TaskRouter.select_worker("통계 정보를 검색해서 평균을 계산해줘", [
                  single_tool_worker,
@@ -185,7 +179,6 @@ defmodule Core.Agent.TaskRouterTest do
       other = create_worker(%{name: "other"})
 
       assert {:ok, selected} = TaskRouter.select_worker("CALCULATE this", [other, worker])
-      # 설명이나 도구가 매칭되어야 함
       assert selected.name in ["calc_worker", "other"]
     end
   end

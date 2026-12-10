@@ -6,8 +6,6 @@ defmodule DiscussAuth.Accounts do
   alias Discuss.Repo
   alias DiscussAuth.Accounts.{User, UserToken}
 
-  ## 사용자 조회
-
   def get_user_by_email(email) when is_binary(email) do
     Repo.get_by(User, email: email)
   end
@@ -20,8 +18,6 @@ defmodule DiscussAuth.Accounts do
 
   def get_user!(id), do: Repo.get!(User, id)
 
-  ## 회원가입
-
   def register_user(attrs) do
     %User{}
     |> User.registration_changeset(attrs)
@@ -31,8 +27,6 @@ defmodule DiscussAuth.Accounts do
   def change_user_registration(%User{} = user, attrs \\ %{}) do
     User.registration_changeset(user, attrs, hash_password: false, validate_email: false)
   end
-
-  ## 설정 변경
 
   def change_user_email(user, attrs \\ %{}) do
     User.email_changeset(user, attrs, validate_email: false)
@@ -58,8 +52,6 @@ defmodule DiscussAuth.Accounts do
     end
   end
 
-  ## 세션 관리
-
   def generate_user_session_token(user) do
     {token, user_token} = UserToken.build_session_token(user)
     Repo.insert!(user_token)
@@ -75,8 +67,6 @@ defmodule DiscussAuth.Accounts do
     Repo.delete_all(UserToken.by_token_and_context_query(token, "session"))
     :ok
   end
-
-  ## 이메일 인증
 
   @doc """
   이메일 인증 안내 이메일을 발송한다.
@@ -127,8 +117,6 @@ defmodule DiscussAuth.Accounts do
       UserToken.by_user_and_contexts_query(user, ["confirm"])
     )
   end
-
-  ## 비밀번호 재설정
 
   @doc """
   비밀번호 재설정 안내 이메일을 발송한다.

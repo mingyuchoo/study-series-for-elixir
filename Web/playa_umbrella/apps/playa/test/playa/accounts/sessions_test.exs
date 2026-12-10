@@ -14,7 +14,6 @@ defmodule Playa.Accounts.SessionsTest do
       assert is_binary(token)
       assert byte_size(token) == 32
 
-      # 토큰이 데이터베이스에 저장되었는지 확인
       assert Repo.get_by(UserToken, user_id: user.id, context: "session")
     end
 
@@ -51,7 +50,6 @@ defmodule Playa.Accounts.SessionsTest do
       user = user_fixture()
       token = Sessions.generate_token(user)
 
-      # 토큰을 61일 전으로 백데이트
       Repo.update_all(
         from(t in UserToken, where: t.user_id == ^user.id and t.context == "session"),
         set: [inserted_at: ~N[2020-01-01 00:00:00]]
@@ -130,7 +128,6 @@ defmodule Playa.Accounts.SessionsTest do
       assert {:ok, confirmed_user} = Sessions.confirm_user(token)
       assert confirmed_user.confirmed_at
 
-      # 토큰이 삭제되었는지 확인
       refute Repo.get_by(UserToken, user_id: user.id, context: "confirm")
     end
 
@@ -154,7 +151,6 @@ defmodule Playa.Accounts.SessionsTest do
       {token, user_token} = UserToken.build_email_token(user, "confirm")
       Repo.insert!(user_token)
 
-      # 토큰을 8일 전으로 백데이트 (유효기간 7일)
       Repo.update_all(
         from(t in UserToken, where: t.user_id == ^user.id and t.context == "confirm"),
         set: [inserted_at: ~N[2020-01-01 00:00:00]]
@@ -191,7 +187,6 @@ defmodule Playa.Accounts.SessionsTest do
 
       {token, user_token} = UserToken.build_email_token(user, "change:#{user.email}")
 
-      # sent_to를 새 이메일로 설정
       user_token = %{user_token | sent_to: new_email}
       Repo.insert!(user_token)
 
@@ -201,7 +196,6 @@ defmodule Playa.Accounts.SessionsTest do
       assert updated_user.email == new_email
       assert updated_user.confirmed_at
 
-      # 토큰이 삭제되었는지 확인
       refute Repo.get_by(UserToken, user_id: user.id)
     end
 
@@ -218,7 +212,6 @@ defmodule Playa.Accounts.SessionsTest do
       user_token = %{user_token | sent_to: new_email}
       Repo.insert!(user_token)
 
-      # 토큰을 8일 전으로 백데이트 (유효기간 7일)
       Repo.update_all(
         from(t in UserToken, where: t.user_id == ^user.id),
         set: [inserted_at: ~N[2020-01-01 00:00:00]]
@@ -264,7 +257,6 @@ defmodule Playa.Accounts.SessionsTest do
       {token, user_token} = UserToken.build_email_token(user, "reset_password")
       Repo.insert!(user_token)
 
-      # 토큰을 2일 전으로 백데이트 (유효기간 1일)
       Repo.update_all(
         from(t in UserToken, where: t.user_id == ^user.id and t.context == "reset_password"),
         set: [inserted_at: ~N[2020-01-01 00:00:00]]
@@ -283,7 +275,6 @@ defmodule Playa.Accounts.SessionsTest do
       assert updated_user.id == user.id
       assert User.valid_password?(updated_user, "new valid password")
 
-      # 모든 토큰이 삭제되었는지 확인
       assert Repo.all(from t in UserToken, where: t.user_id == ^user.id) == []
     end
 
@@ -298,7 +289,6 @@ defmodule Playa.Accounts.SessionsTest do
     test "비밀번호 재설정 시 모든 토큰이 삭제된다" do
       user = user_fixture()
 
-      # 여러 토큰 생성
       Sessions.generate_token(user)
       {_token, user_token} = UserToken.build_email_token(user, "confirm")
       Repo.insert!(user_token)
@@ -325,7 +315,6 @@ defmodule Playa.Accounts.SessionsTest do
       changeset = Sessions.change_password(user, %{password: "new password"})
 
       assert changeset.changes.password == "new password"
-      # hash_password: false이므로 해시되지 않음
       refute Map.has_key?(changeset.changes, :hashed_password)
     end
   end
@@ -378,7 +367,6 @@ defmodule Playa.Accounts.SessionsTest do
       user = user_fixture()
       current_password = valid_user_password()
 
-      # 토큰 생성
       Sessions.generate_token(user)
       {_token, user_token} = UserToken.build_email_token(user, "confirm")
       Repo.insert!(user_token)

@@ -24,7 +24,6 @@ defmodule Core.Schema.AgentMemoryTest do
     end
 
     test "agent_id, memory_type, key는 필수이다", %{agent: agent} do
-      # agent_id 누락
       changeset =
         AgentMemory.changeset(%AgentMemory{}, %{
           memory_type: :learned_pattern,
@@ -34,7 +33,6 @@ defmodule Core.Schema.AgentMemoryTest do
       refute changeset.valid?
       assert errors_on(changeset)[:agent_id]
 
-      # memory_type 누락
       changeset =
         AgentMemory.changeset(%AgentMemory{}, %{
           agent_id: agent.id,
@@ -44,7 +42,6 @@ defmodule Core.Schema.AgentMemoryTest do
       refute changeset.valid?
       assert errors_on(changeset)[:memory_type]
 
-      # key 누락
       changeset =
         AgentMemory.changeset(%AgentMemory{}, %{
           agent_id: agent.id,
@@ -159,7 +156,6 @@ defmodule Core.Schema.AgentMemoryTest do
 
       changeset = AgentMemory.changeset(%AgentMemory{}, attrs)
 
-      # SQLite에서는 외래키 위반 시 Ecto.ConstraintError 예외가 발생
       assert_raise Ecto.ConstraintError, fn ->
         Repo.insert!(changeset)
       end

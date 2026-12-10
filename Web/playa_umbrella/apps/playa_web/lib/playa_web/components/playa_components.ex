@@ -3,8 +3,6 @@ defmodule PlayaWeb.PlayaComponents do
   Provides Playa UI components
   """
   use Phoenix.Component
-  # alias Phoenix.LiveView.JS
-  # import PlayaWeb.Gettext
 
   @doc """
   Renders a button.

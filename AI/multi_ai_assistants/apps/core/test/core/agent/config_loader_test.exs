@@ -291,7 +291,6 @@ defmodule Core.Agent.ConfigLoaderTest do
     end
 
     test "기존 에이전트를 업데이트한다" do
-      # 먼저 에이전트 생성
       attrs = %{
         type: :worker,
         name: "existing_agent_#{System.unique_integer([:positive])}",
@@ -301,7 +300,6 @@ defmodule Core.Agent.ConfigLoaderTest do
 
       {:ok, original} = ConfigLoader.upsert_agent(attrs)
 
-      # 같은 이름으로 업데이트
       updated_attrs = %{attrs | display_name: "Updated Name"}
       {:ok, updated} = ConfigLoader.upsert_agent(updated_attrs)
 
@@ -312,7 +310,6 @@ defmodule Core.Agent.ConfigLoaderTest do
 
   describe "load_config/1" do
     setup do
-      # 테스트용 임시 디렉토리 및 파일 생성
       test_dir = System.tmp_dir!() |> Path.join("config_loader_test_#{System.unique_integer()}")
       File.mkdir_p!(test_dir)
 
@@ -367,7 +364,6 @@ defmodule Core.Agent.ConfigLoaderTest do
     end
 
     test "디렉토리의 모든 .md 파일을 로드한다", %{test_dir: test_dir} do
-      # 두 개의 에이전트 파일 생성
       for i <- 1..2 do
         content = """
         ---
@@ -382,7 +378,6 @@ defmodule Core.Agent.ConfigLoaderTest do
         File.write!(Path.join(test_dir, "agent_#{i}.md"), content)
       end
 
-      # .md가 아닌 파일도 생성
       File.write!(Path.join(test_dir, "readme.txt"), "Not an agent")
 
       assert {:ok, agents} = ConfigLoader.load_all_configs(test_dir)

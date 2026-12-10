@@ -69,7 +69,6 @@ defmodule WordleGame.Game do
     target_chars = String.graphemes(target)
     guess_chars = String.graphemes(guess)
 
-    # 1단계: 정확한 위치 찾기
     {results, remaining_target} =
       Enum.zip(target_chars, guess_chars)
       |> Enum.with_index()
@@ -81,13 +80,11 @@ defmodule WordleGame.Game do
         end
       end)
 
-    # 2단계: 다른 위치에 존재하는지 확인
     {final_results, _} =
       guess_chars
       |> Enum.with_index()
       |> Enum.reduce({results, remaining_target}, &evaluate_remaining_char/2)
 
-    # 결과를 리스트로 변환
     0..4
     |> Enum.map(&Map.get(final_results, &1))
   end

@@ -13,7 +13,6 @@ end
 defmodule Example2 do
   @moduledoc """
   """
-  # can use `Sayings.Greetings` to `Greetings`
   alias Sayings.Greetings
   def greeting(name), do: Greetings.basic(name)
 end
@@ -31,9 +30,7 @@ last([1, 2, 3]) |> IO.inspect()
 defmodule Example4 do
   @moduledoc """
   """
-  # require
   require Sayings.Greetings
-  # alias
   alias Sayings.Greetings, as: Hi
 
   def hi(name) do

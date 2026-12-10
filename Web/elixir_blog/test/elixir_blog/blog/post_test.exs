@@ -58,7 +58,6 @@ defmodule ElixirBlog.Blog.PostTest do
     test "validates slug length minimum" do
       changeset = Post.changeset(%Post{}, %{@valid_attrs | slug: ""})
       refute changeset.valid?
-      # Empty string triggers "can't be blank" from validate_required first
       assert %{slug: ["can't be blank"]} = errors_on(changeset)
     end
 
@@ -105,7 +104,6 @@ defmodule ElixirBlog.Blog.PostTest do
     test "is_popular defaults to false" do
       changeset = Post.changeset(%Post{}, @valid_attrs)
       assert changeset.valid?
-      # Default value is set in the schema, not in changeset
       assert %Post{}.is_popular == false
     end
 

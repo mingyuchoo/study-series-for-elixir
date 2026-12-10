@@ -73,7 +73,6 @@ defmodule Auth.GuardianErrorHandlerTest do
 
       response = Jason.decode!(conn.resp_body)
 
-      # 정확히 2개의 키만 있어야 함
       assert Map.keys(response) |> Enum.sort() == ["error", "reason"]
       assert is_binary(response["error"])
       assert is_binary(response["reason"])
@@ -93,14 +92,11 @@ defmodule Auth.GuardianErrorHandlerTest do
 
   describe "보안 고려사항" do
     test "에러 상세 정보가 클라이언트에 노출된다" do
-      # 현재 구현은 에러 타입과 이유를 모두 노출함
-      # 프로덕션 환경에서는 민감한 정보 노출을 방지하기 위해 수정이 필요할 수 있음
       conn = conn(:get, "/")
       conn = GuardianErrorHandler.auth_error(conn, {:internal_error, :database_failure}, [])
 
       response = Jason.decode!(conn.resp_body)
 
-      # 현재는 상세 정보가 노출됨을 확인
       assert response["error"] == "internal_error"
       assert response["reason"] == "database_failure"
     end
@@ -117,7 +113,6 @@ defmodule Auth.GuardianErrorHandlerTest do
         conn = conn(:get, "/")
         conn = GuardianErrorHandler.auth_error(conn, {type, reason}, [])
 
-        # 모든 에러가 401로 통일됨 (403 forbidden도 401로 반환)
         assert conn.status == 401
       end
     end
@@ -173,7 +168,6 @@ defmodule Auth.GuardianErrorHandlerTest do
 
       assert conn.status == 401
       response = Jason.decode!(conn.resp_body)
-      # 구조체는 inspect로 변환됨
       assert String.contains?(response["error"], "RuntimeError")
       assert response["reason"] == "reason"
     end
@@ -186,7 +180,6 @@ defmodule Auth.GuardianErrorHandlerTest do
       assert conn.status == 401
       response = Jason.decode!(conn.resp_body)
       assert response["error"] == "error"
-      # 구조체는 inspect로 변환됨
       assert String.contains?(response["reason"], "ArgumentError")
     end
 
@@ -196,7 +189,6 @@ defmodule Auth.GuardianErrorHandlerTest do
 
       assert conn.status == 401
       response = Jason.decode!(conn.resp_body)
-      # 리스트와 맵은 inspect로 변환됨
       assert response["error"] == "[1, 2, 3]"
       assert String.contains?(response["reason"], "key")
       assert String.contains?(response["reason"], "value")

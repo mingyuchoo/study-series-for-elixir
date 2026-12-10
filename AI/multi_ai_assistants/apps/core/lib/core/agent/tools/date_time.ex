@@ -38,7 +38,6 @@ defmodule Core.Agent.Tools.DateTime do
          }}
 
       {:error, :time_zone_not_found} ->
-        # UTC로 폴백
         {:ok, datetime} = DateTime.now("Etc/UTC")
 
         {:ok,

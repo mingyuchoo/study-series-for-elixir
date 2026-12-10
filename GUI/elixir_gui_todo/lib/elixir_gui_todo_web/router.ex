@@ -20,8 +20,4 @@ defmodule ElixirGuiTodoWeb.Router do
     live "/", TodoLive
   end
 
-  # Other scopes may use custom stacks.
-  # scope "/api", ElixirGuiTodoWeb do
-  #   pipe_through :api
-  # end
 end

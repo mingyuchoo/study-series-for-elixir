@@ -7,19 +7,14 @@ defmodule ElixirBlogWeb.HomeLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    # Load carousel posts (popular posts)
     carousel_posts = Blog.list_popular_posts(limit: 5)
 
-    # Load popular posts grid
     popular_posts = Blog.list_popular_posts(limit: 6)
 
-    # Load categorized posts by tag
     categorized_posts = load_categorized_posts()
 
-    # Initialize subscription changeset
     subscription_changeset = Blog.change_subscription(%Subscription{})
 
-    # Schedule carousel auto-advance
     if connected?(socket) do
       schedule_carousel_advance()
     end
@@ -62,13 +57,11 @@ defmodule ElixirBlogWeb.HomeLive do
 
   @impl true
   def handle_event("pause_carousel", _params, socket) do
-    # Handle carousel pause (when mouse enters)
     {:noreply, socket}
   end
 
   @impl true
   def handle_event("resume_carousel", _params, socket) do
-    # Handle carousel resume (when mouse leaves)
     {:noreply, socket}
   end
 
@@ -103,10 +96,8 @@ defmodule ElixirBlogWeb.HomeLive do
 
   @impl true
   def handle_info(:carousel_advance, socket) do
-    # Auto-advance carousel
     new_index = rem(socket.assigns.carousel_index + 1, length(socket.assigns.carousel_posts))
 
-    # Schedule next advance
     schedule_carousel_advance()
 
     {:noreply, assign(socket, :carousel_index, new_index)}
@@ -154,10 +145,7 @@ defmodule ElixirBlogWeb.HomeLive do
     """
   end
 
-  # Private helper functions
-
   defp load_categorized_posts do
-    # Get some popular tags and load posts for each
     tags = Blog.list_tags() |> Enum.take(3)
 
     Enum.map(tags, fn tag ->
@@ -167,7 +155,6 @@ defmodule ElixirBlogWeb.HomeLive do
   end
 
   defp schedule_carousel_advance do
-    # Auto-advance every 5 seconds
     Process.send_after(self(), :carousel_advance, 5_000)
   end
 

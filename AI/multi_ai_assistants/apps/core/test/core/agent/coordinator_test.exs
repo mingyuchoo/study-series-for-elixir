@@ -15,7 +15,6 @@ defmodule Core.Agent.CoordinatorTest do
 
   describe "list_tasks/1" do
     test "대화 ID로 작업 목록을 조회한다", %{supervisor: supervisor, conversation: conversation} do
-      # 작업 생성
       agent_task_fixture(conversation, supervisor, %{description: "Task 1"})
       agent_task_fixture(conversation, supervisor, %{description: "Task 2"})
 
@@ -26,13 +25,11 @@ defmodule Core.Agent.CoordinatorTest do
 
     test "최신 작업이 먼저 나온다 (내림차순)", %{supervisor: supervisor, conversation: conversation} do
       {:ok, _task1} = create_task(conversation, supervisor, "First")
-      # SQLite 타임스탬프는 초 단위이므로 충분히 대기
       Process.sleep(1100)
       {:ok, _task2} = create_task(conversation, supervisor, "Second")
 
       tasks = Coordinator.list_tasks(conversation.id)
 
-      # 내림차순이면 최신(Second)이 먼저
       assert hd(tasks).description == "Second"
       assert List.last(tasks).description == "First"
     end
@@ -117,7 +114,6 @@ defmodule Core.Agent.CoordinatorTest do
         message_content: %{order: 1}
       })
 
-      # SQLite 타임스탬프는 초 단위이므로 충분히 대기
       Process.sleep(1100)
 
       agent_interaction_fixture(conversation, worker, supervisor, %{
@@ -127,7 +123,6 @@ defmodule Core.Agent.CoordinatorTest do
 
       interactions = Coordinator.list_interactions(conversation.id)
 
-      # 내림차순이면 최신(order: 2)이 먼저
       assert hd(interactions).message_content["order"] == 2
     end
 
@@ -150,12 +145,8 @@ defmodule Core.Agent.CoordinatorTest do
   describe "send_task/4" do
     @tag :skip
     test "Worker에게 작업을 전달하고 상호작용을 기록한다" do
-      # 이 테스트는 실제 WorkerAgent 프로세스가 필요합니다.
-      # GenServer 기반 통합 테스트로 별도 작성해야 합니다.
     end
   end
-
-  # Helper functions
 
   defp create_task(conversation, supervisor, description) do
     attrs = %{

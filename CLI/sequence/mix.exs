@@ -12,7 +12,6 @@ defmodule Sequence.MixProject do
     ]
   end
 
-  # Run "mix help compile.app" to learn about applications.
   def application do
     [
       mod: {Sequence.Application, []},
@@ -21,13 +20,10 @@ defmodule Sequence.MixProject do
     ]
   end
 
-  # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
       {:ex_doc, "~> 0.31", only: :dev, runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false}
-      # OTP 27에서는 mix release를 사용하는 것이 권장됨
-      # {:distillery, "~> 2.1", runtime: false}
     ]
   end
 
